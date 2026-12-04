@@ -1,9 +1,9 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getRoleFromCookies } from '@/server/auth'
-import { AdminPendingObservationsClient } from './AdminPendingObservationsClient'
+import { AdminMemoriesClient } from '@/features/admin/components/AdminMemoriesClient'
 
-export default async function AdminPendingObservationsPage() {
+export default async function AdminMemoriesPage() {
   const cookieStore = await cookies()
   const role = await getRoleFromCookies(cookieStore)
 
@@ -11,5 +11,5 @@ export default async function AdminPendingObservationsPage() {
     redirect('/admin/login')
   }
 
-  return <AdminPendingObservationsClient />
+  return <AdminMemoriesClient />
 }

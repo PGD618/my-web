@@ -1,6 +1,9 @@
-// /api/admin/[...path] 允许转发的路径白名单。只放 agent（my-web-agent/src/agent/api/admin.py）
+// /api/admin/[...path] 允许转发的路径白名单。只放 agent（my-web-agent/src/agent/api/admin/*）
 // 现在实际存在、且这边要用到的接口；不在名单里的请求一律 404，不转发。
 // `:id` 匹配单个路径段，转发时会重新 encodeURIComponent。
+//
+// 记忆模块已完全切到 MemOS，审核/冲突裁决/合并提案/自传这些接口都不存在了，
+// 只剩记忆浏览（见 docs/MEMORY_OPTIMIZATIONS.md）。
 
 export interface AdminRoute {
   method: 'GET' | 'POST' | 'DELETE'
@@ -10,20 +13,9 @@ export interface AdminRoute {
 }
 
 export const ADMIN_ROUTES: readonly AdminRoute[] = [
-  { method: 'GET', pattern: 'pending-observations' },
-  { method: 'POST', pattern: 'pending-observations/:id/confirm' },
-  { method: 'POST', pattern: 'pending-observations/:id/reject' },
-  { method: 'GET', pattern: 'disputed-facts' },
-  { method: 'POST', pattern: 'disputed-facts/resolve', forwardBody: true },
-  // 前端暂时没有调用，但 agent 侧接口仍在（支持 ?status=），保留转发
-  { method: 'GET', pattern: 'confirmed-facts' },
-  { method: 'DELETE', pattern: 'confirmed-facts/:id' },
-  { method: 'GET', pattern: 'fact-categories' },
-  { method: 'GET', pattern: 'profile-cards' },
-  { method: 'DELETE', pattern: 'profile-cards/:id' },
-  { method: 'GET', pattern: 'autobiography' },
-  { method: 'POST', pattern: 'autobiography/rebuild' },
-  { method: 'GET', pattern: 'autobiography/rebuild/:id' },
+  { method: 'GET', pattern: 'memories' },
+  { method: 'DELETE', pattern: 'memories/:id' },
+  { method: 'POST', pattern: 'memories/feedback', forwardBody: true },
 ]
 
 function safeDecode(segment: string): string {

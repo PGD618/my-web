@@ -11,37 +11,29 @@ describe('matchAdminRoute', () => {
   })
 
   it('静态路径映射到 /admin 下的同名路径', () => {
-    expect(matchAdminRoute('GET', ['fact-categories'])?.agentPath).toBe('/admin/fact-categories')
-    expect(matchAdminRoute('POST', ['autobiography', 'rebuild'])?.agentPath).toBe('/admin/autobiography/rebuild')
-    expect(matchAdminRoute('GET', ['autobiography', 'rebuild', 'job1'])?.agentPath).toBe(
-      '/admin/autobiography/rebuild/job1'
-    )
+    expect(matchAdminRoute('GET', ['memories'])?.agentPath).toBe('/admin/memories')
+    expect(matchAdminRoute('POST', ['memories', 'feedback'])?.agentPath).toBe('/admin/memories/feedback')
   })
 
   it('带 id 的路径对 id 做 encodeURIComponent', () => {
-    expect(matchAdminRoute('DELETE', ['profile-cards', 'a/b c'])?.agentPath).toBe('/admin/profile-cards/a%2Fb%20c')
+    expect(matchAdminRoute('DELETE', ['memories', 'a/b c'])?.agentPath).toBe('/admin/memories/a%2Fb%20c')
     // Next 传进来的段如果已经是编码过的，也不会被二次编码
-    expect(matchAdminRoute('DELETE', ['profile-cards', 'a%2Fb%20c'])?.agentPath).toBe('/admin/profile-cards/a%2Fb%20c')
-    expect(matchAdminRoute('POST', ['pending-observations', 'x1', 'confirm'])?.agentPath).toBe(
-      '/admin/pending-observations/x1/confirm'
-    )
+    expect(matchAdminRoute('DELETE', ['memories', 'a%2Fb%20c'])?.agentPath).toBe('/admin/memories/a%2Fb%20c')
   })
 
   it('方法不对返回 null', () => {
-    expect(matchAdminRoute('POST', ['fact-categories'])).toBeNull()
-    expect(matchAdminRoute('GET', ['autobiography', 'rebuild'])).toBeNull()
-    expect(matchAdminRoute('POST', ['autobiography', 'rebuild', 'job1'])).toBeNull()
-    expect(matchAdminRoute('PUT', ['profile-cards', 'x'])).toBeNull()
+    expect(matchAdminRoute('POST', ['memories'])).toBeNull()
+    expect(matchAdminRoute('PUT', ['memories', 'x'])).toBeNull()
+    expect(matchAdminRoute('GET', ['memories', 'feedback'])).toBeNull()
   })
 
   it('不在名单里的路径返回 null', () => {
-    expect(matchAdminRoute('GET', ['semantic-entries'])).toBeNull()
-    expect(matchAdminRoute('GET', ['pending-observations', 'x'])).toBeNull()
-    expect(matchAdminRoute('POST', ['pending-observations', 'x', 'delete'])).toBeNull()
+    expect(matchAdminRoute('GET', ['pending-observations'])).toBeNull()
+    expect(matchAdminRoute('GET', ['autobiography'])).toBeNull()
     expect(matchAdminRoute('GET', [])).toBeNull()
   })
 
   it('id 段为空时不匹配', () => {
-    expect(matchAdminRoute('DELETE', ['confirmed-facts', ''])).toBeNull()
+    expect(matchAdminRoute('DELETE', ['memories', ''])).toBeNull()
   })
 })

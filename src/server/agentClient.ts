@@ -16,7 +16,7 @@ function getAgentConfig(): { url: string; serviceToken: string } {
 }
 
 /**
- * 向 agent 发请求。path 以 / 开头（如 `/chat`、`/admin/autobiography`），
+ * 向 agent 发请求。path 以 / 开头（如 `/chat`、`/admin/memories`），
  * search 是原样附加的查询串（含或不含 `?` 都行）。环境变量缺失时抛 AgentConfigError，
  * 调用方要放在 try 里处理。
  */

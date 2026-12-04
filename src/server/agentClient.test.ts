@@ -30,7 +30,7 @@ describe('fetchAgent', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    const pending = fetchAgent('/admin/autobiography', { timeoutMs: 20 })
+    const pending = fetchAgent('/admin/memories', { timeoutMs: 20 })
     await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.signal?.aborted).toBe(true)
@@ -40,7 +40,7 @@ describe('fetchAgent', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('ok'))
     vi.stubGlobal('fetch', fetchMock)
 
-    await fetchAgent('/admin/autobiography')
+    await fetchAgent('/admin/memories')
 
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.headers).toEqual({

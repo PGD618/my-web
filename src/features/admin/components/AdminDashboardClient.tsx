@@ -6,54 +6,29 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { EASE_OUT } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
-import { FiInbox, FiAlertTriangle, FiDatabase, FiArrowRight, FiUser, FiFileText } from 'react-icons/fi'
+import { FiDatabase, FiArrowRight } from 'react-icons/fi'
 import { LogoutButton } from '@/features/admin/components/LogoutButton'
 import { ErrorBanner } from '@/features/admin/components/ErrorBanner'
 import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
 
 interface Entry {
   href: string
-  icon: typeof FiInbox
+  icon: typeof FiDatabase
   title: string
   subtitle: string
   description?: string
   countEndpoint?: string
 }
 
+// 记忆模块已完全切到 MemOS，审核/冲突裁决/合并提案/自传都不存在了，只剩记忆浏览。
 const ENTRIES: Entry[] = [
   {
-    href: '/admin/pending',
-    icon: FiInbox,
-    title: '待审核观察',
-    subtitle: 'Pending Observations',
-    countEndpoint: '/api/admin/pending-observations',
-  },
-  {
-    href: '/admin/disputes',
-    icon: FiAlertTriangle,
-    title: '待裁决冲突',
-    subtitle: 'Disputed Facts',
-    countEndpoint: '/api/admin/disputed-facts',
-  },
-  {
-    href: '/admin/facts',
+    href: '/admin/memories',
     icon: FiDatabase,
-    title: '事实管理',
-    subtitle: 'Confirmed Facts',
-  },
-  {
-    href: '/admin/profile-cards',
-    icon: FiUser,
-    title: '个人信息槽位',
-    subtitle: 'Profile Cards',
-    countEndpoint: '/api/admin/profile-cards',
-  },
-  {
-    href: '/admin/autobiography',
-    icon: FiFileText,
-    title: '语义记忆文档',
-    subtitle: 'Autobiography',
-    description: '以自传形式整理的长期记忆',
+    title: '记忆浏览',
+    subtitle: 'MemOS Memories',
+    description: '浏览、删除、纠错 MemOS 里存的记忆',
+    countEndpoint: '/api/admin/memories',
   },
 ]
 
