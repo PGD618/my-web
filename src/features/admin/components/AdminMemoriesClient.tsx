@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { FiDatabase, FiTrash2, FiSend } from 'react-icons/fi'
+import { FiDatabase, FiTrash2, FiSend, FiRefreshCw } from 'react-icons/fi'
 import { AdminPageShell } from '@/features/admin/components/AdminPageShell'
 import { ReviewList } from '@/features/admin/components/ReviewList'
 import { ActionButton } from '@/features/admin/components/ActionButton'
@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/features/admin/components/ConfirmDialog'
 import { ErrorBanner } from '@/features/admin/components/ErrorBanner'
 import { LoadingText } from '@/features/admin/components/LoadingText'
 import { useAdminMutation, useAdminResource } from '@/features/admin/hooks/useAdminResource'
-import type { MemosMemory } from '@/features/admin/types'
+import type { MemoryNarrative, MemosMemory } from '@/features/admin/types'
 
 /**
  * 记忆浏览：直接读写 MemOS（agent 侧的 /admin/memories 代理），不再有待审核/合并/自传。
@@ -22,6 +22,11 @@ export function AdminMemoriesClient() {
     '/api/admin/memories',
     json => json.items ?? []
   )
+  // 青砚口吻的概括。和下面的条目列表分开加载：生成要调一次 LLM，慢或失败都不该拖住列表。
+  const narrative = useAdminResource<MemoryNarrative>('/api/admin/memories/narrative', json => json, {
+    errorMessage: status => `生成失败（${status}），稍后重试`,
+  })
+  const [regenerating, setRegenerating] = useState(false)
   const { processingId, errors, setError, run } = useAdminMutation()
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
@@ -29,12 +34,39 @@ export function AdminMemoriesClient() {
   const [feedbackDone, setFeedbackDone] = useState(false)
   const items = data ?? []
 
+  // 一条展示可能折叠了几条相似记忆。只删代表那条会让旧的一条"冒出来"，
+  // 所以删除时把整组一起删；任何一条失败就不更新列表，让用户重试。
   async function handleDelete(id: string) {
-    await run(id, () => fetch(`/api/admin/memories/${id}`, { method: 'DELETE' }), {
-      networkError: '删除失败，请重试',
-      onSuccess: () => setData(prev => (prev ?? []).filter(item => item.id !== id)),
-    })
+    const target = items.find(item => item.id === id)
+    const ids = [id, ...(target?.duplicate_ids ?? [])]
+    await run(
+      id,
+      async () => {
+        for (const memoryId of ids) {
+          const res = await fetch(`/api/admin/memories/${encodeURIComponent(memoryId)}`, { method: 'DELETE' })
+          if (!res.ok) return res
+        }
+        return new Response(null, { status: 200 })
+      },
+      {
+        networkError: '删除失败，请重试',
+        onSuccess: () => setData(prev => (prev ?? []).filter(item => item.id !== id)),
+      }
+    )
     setConfirmDeleteId(null)
+  }
+
+  async function handleRegenerate() {
+    setRegenerating(true)
+    try {
+      const res = await fetch('/api/admin/memories/narrative?refresh=true')
+      if (res.ok) narrative.setData(await res.json())
+      else setError('narrative', `生成失败（${res.status}）`)
+    } catch {
+      setError('narrative', '生成失败，请重试')
+    } finally {
+      setRegenerating(false)
+    }
   }
 
   async function handleFeedback() {
@@ -66,7 +98,7 @@ export function AdminMemoriesClient() {
       <ConfirmDialog
         isOpen={confirmDeleteId !== null}
         title="删除记忆"
-        message="确认删除这条记忆吗？没有撤销。"
+        message="确认删除这条记忆吗？折叠在里面的相似记忆会一起删除，没有撤销。"
         confirmLabel="删除"
         isDangerous
         isLoading={processingId === confirmDeleteId}
@@ -75,6 +107,31 @@ export function AdminMemoriesClient() {
         }}
         onCancel={() => setConfirmDeleteId(null)}
       />
+
+      <AdminCard className="mb-6 p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">青砚眼中的你</p>
+          <ActionButton
+            icon={FiRefreshCw}
+            label="换个说法"
+            disabled={regenerating || narrative.loading}
+            onClick={handleRegenerate}
+          />
+        </div>
+        {narrative.loading || regenerating ? (
+          <LoadingText />
+        ) : narrative.data?.text ? (
+          <>
+            <p className="whitespace-pre-line text-sm font-light leading-7 text-zinc-200">{narrative.data.text}</p>
+            <p className="mt-3 text-[10px] text-zinc-600">
+              基于 {narrative.data.memory_count} 条记忆整理，由模型转述，细节以下方的原始记忆为准。
+            </p>
+          </>
+        ) : (
+          !narrative.error && <p className="text-xs font-light text-zinc-500">还没有记忆可以讲。</p>
+        )}
+        <ErrorBanner message={narrative.error ?? errors.narrative} className="mt-2" />
+      </AdminCard>
 
       <AdminCard className="mb-6 p-4">
         <p className="mb-2 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">纠错</p>
@@ -109,6 +166,7 @@ export function AdminMemoriesClient() {
       {loading ? (
         <LoadingText />
       ) : (
+        <p className="mb-3 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">原始记忆</p>
         <ReviewList
           items={items}
           getKey={item => item.id}
@@ -117,9 +175,12 @@ export function AdminMemoriesClient() {
             <AdminCard className="flex items-start justify-between gap-4 p-4">
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-white">{item.text}</p>
-                {item.created_at && (
-                  <p className="mt-1 text-[10px] text-zinc-600">{item.created_at}</p>
-                )}
+                <p className="mt-1 text-[10px] text-zinc-600">
+                  {item.created_at}
+                  {(item.duplicate_ids?.length ?? 0) > 0 && (
+                    <span className="ml-2 text-zinc-500">另有 {item.duplicate_ids?.length} 条相似记忆已折叠</span>
+                  )}
+                </p>
               </div>
               <ActionButton
                 icon={FiTrash2}

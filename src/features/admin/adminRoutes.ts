@@ -14,6 +14,7 @@ export interface AdminRoute {
 
 export const ADMIN_ROUTES: readonly AdminRoute[] = [
   { method: 'GET', pattern: 'memories' },
+  { method: 'GET', pattern: 'memories/narrative' },
   { method: 'DELETE', pattern: 'memories/:id' },
   { method: 'POST', pattern: 'memories/feedback', forwardBody: true },
 ]

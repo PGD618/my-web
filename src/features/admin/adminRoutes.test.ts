@@ -12,6 +12,7 @@ describe('matchAdminRoute', () => {
 
   it('静态路径映射到 /admin 下的同名路径', () => {
     expect(matchAdminRoute('GET', ['memories'])?.agentPath).toBe('/admin/memories')
+    expect(matchAdminRoute('GET', ['memories', 'narrative'])?.agentPath).toBe('/admin/memories/narrative')
     expect(matchAdminRoute('POST', ['memories', 'feedback'])?.agentPath).toBe('/admin/memories/feedback')
   })
 
