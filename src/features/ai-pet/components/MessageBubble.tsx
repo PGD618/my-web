@@ -105,13 +105,9 @@ export function MessageBubble({
           <span className="text-xs font-medium tracking-wide text-zinc-300">
             {PERSONA.name}
           </span>
-          {isStreaming && (
+          {isStreaming && !waitingFirstChar && (
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
-              {streamStage === 'streaming'
-                ? PERSONA.stages.streaming
-                : streamStage === 'thinking'
-                  ? PERSONA.stages.thinking
-                  : PERSONA.stages.retrieving}
+              {PERSONA.stages.streaming}
             </span>
           )}
         </div>
