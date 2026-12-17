@@ -2,11 +2,14 @@
 
 import { useRef } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { FiAlertTriangle } from 'react-icons/fi'
 
 interface ConfirmDialogProps {
   isOpen: boolean
   title: string
   message: string
+  /** 可选的内容摘要预览，避免误删错误条目 */
+  preview?: string | null
   cancelLabel?: string
   confirmLabel?: string
   isDangerous?: boolean
@@ -16,13 +19,13 @@ interface ConfirmDialogProps {
 }
 
 /**
- * 基于 Radix Dialog：焦点陷阱、Esc 关闭、锁定背景滚动、标题和描述的 aria 关联都由它处理，
- * 不用再手写 id。打开时默认聚焦「取消」，避免误按回车直接执行危险操作。
+ * 基于 Radix Dialog 的工作室暗色确认弹窗：默认聚焦「取消」，避免误触回车执行不可逆操作。
  */
 export function ConfirmDialog({
   isOpen,
   title,
   message,
+  preview,
   cancelLabel = '取消',
   confirmLabel = '确认',
   isDangerous = false,
@@ -33,38 +36,54 @@ export function ConfirmDialog({
   const cancelButtonRef = useRef<HTMLButtonElement>(null)
 
   const confirmButtonColor = isDangerous
-    ? 'bg-red-600 hover:bg-red-700 active:bg-red-800'
-    : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800'
+    ? 'bg-red-500/90 text-white hover:bg-red-500 active:scale-[0.98]'
+    : 'bg-white text-zinc-950 hover:bg-zinc-200 active:scale-[0.98]'
 
   return (
     <DialogPrimitive.Root open={isOpen} onOpenChange={open => !open && onCancel()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-md">
           <DialogPrimitive.Content
-            className="rounded-[20px] border border-white/10 bg-zinc-950/60 p-8 shadow-2xl w-full max-w-sm mx-4 outline-none"
+            className="w-full max-w-md rounded-[24px] border border-white/[0.1] bg-zinc-900/95 p-6 shadow-2xl shadow-black/80 backdrop-blur-2xl outline-none sm:p-7"
             onOpenAutoFocus={e => {
               e.preventDefault()
               cancelButtonRef.current?.focus()
             }}
           >
-            <DialogPrimitive.Title className="text-lg font-medium text-zinc-100 mb-3">{title}</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="text-sm text-zinc-300 mb-8 leading-relaxed">
+            <div className="mb-4 flex items-center gap-3">
+              {isDangerous && (
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-400">
+                  <FiAlertTriangle className="h-4 w-4" />
+                </div>
+              )}
+              <DialogPrimitive.Title className="text-base font-semibold tracking-wide text-white">
+                {title}
+              </DialogPrimitive.Title>
+            </div>
+
+            <DialogPrimitive.Description className="text-sm font-light leading-relaxed text-zinc-400">
               {message}
             </DialogPrimitive.Description>
 
-            <div className="flex gap-3 justify-end">
+            {preview && (
+              <blockquote className="mt-4 line-clamp-3 rounded-xl border border-white/[0.07] bg-zinc-950/70 px-3.5 py-2.5 text-xs font-light leading-relaxed text-zinc-300">
+                {preview}
+              </blockquote>
+            )}
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 ref={cancelButtonRef}
                 onClick={onCancel}
                 disabled={isLoading}
-                className="px-4 py-2 rounded-lg border border-white/20 bg-white/5 text-zinc-300 hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                className="rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {cancelLabel}
               </button>
               <button
                 onClick={onConfirm}
                 disabled={isLoading}
-                className={`px-4 py-2 rounded-lg text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${confirmButtonColor}`}
+                className={`rounded-xl px-4 py-2 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${confirmButtonColor}`}
               >
                 {isLoading ? '处理中…' : confirmLabel}
               </button>

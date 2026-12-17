@@ -9,7 +9,7 @@ import { Tooltip } from '@/shared/ui/Tooltip'
  * 清掉 admin_session cookie 并跳回登录页。7 天免登录靠的是浏览器带着这个 cookie，
  * 不是设备绑定——同一浏览器换个人用也会被当成 owner，所以需要一个主动退出的入口。
  *
- * 不用原生 title 属性，换成和 ActionButton/NavSidebar 同一套自绘浮层提示。
+ * 不用原生 title 属性，换成和 NavSidebar 同一套自绘浮层提示。
  */
 export function LogoutButton() {
   const router = useRouter()
