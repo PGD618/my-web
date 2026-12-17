@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getRole } from '@/server/auth'
 import { fetchAgent } from '@/server/agentClient'
 
-const ADMIN_PROXY_TIMEOUT_MS = 30_000
+const ADMIN_PROXY_TIMEOUT_MS = 55_000
 
 /**
  * 转发到 agent 的 /admin/* 接口，先在这里（my-web 服务端）校验 owner，不通过直接拒绝，
@@ -52,6 +52,12 @@ export async function proxyToAgent(
     return new NextResponse(text, { status, headers: { 'Content-Type': contentType || 'text/plain' } })
   } catch (error) {
     console.error('Admin proxy error:', error)
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return NextResponse.json(
+        { error: '请求超时，后台可能仍在处理中，请稍后重试' },
+        { status: 504 }
+      )
+    }
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Internal server error' },
       { status: 500 }

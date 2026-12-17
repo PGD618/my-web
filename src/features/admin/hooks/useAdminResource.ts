@@ -75,7 +75,7 @@ export function useAdminResource<T>(
     reload()
   }, [reload])
 
-  return { data, setData, loading, error, reload }
+  return { data, setData, loading, error, setError, reload }
 }
 
 export interface MutationHandlers {

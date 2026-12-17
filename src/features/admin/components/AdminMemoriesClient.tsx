@@ -101,7 +101,10 @@ export function AdminMemoriesClient() {
   )
   // 青砚口吻的概括，与下方条目列表独立加载，避免 LLM 生成耗时拖慢列表首屏。
   const narrative = useAdminResource<MemoryNarrative>('/api/admin/memories/narrative', json => json, {
-    errorMessage: status => `生成失败（${status}），稍后重试`,
+    errorMessage: status =>
+      status === 504
+        ? '青砚整理耗时较长，后台可能仍在生成，稍等几秒点右侧重新获取即可'
+        : `生成失败（${status}），稍后重试`,
   })
 
   const [regenerating, setRegenerating] = useState(false)
@@ -147,11 +150,17 @@ export function AdminMemoriesClient() {
 
   async function handleRegenerate() {
     setRegenerating(true)
+    narrative.setError(null)
     setError('narrative', null)
     try {
       const res = await fetch('/api/admin/memories/narrative?refresh=true')
-      if (res.ok) narrative.setData(await res.json())
-      else setError('narrative', `生成失败（${res.status}）`)
+      if (res.ok) {
+        narrative.setData(await res.json())
+      } else if (res.status === 504) {
+        setError('narrative', '整理耗时较长，后台可能仍在生成，稍等几秒点「重新获取」即可')
+      } else {
+        setError('narrative', `生成失败（${res.status}）`)
+      }
     } catch {
       setError('narrative', '生成失败，请重试')
     } finally {
@@ -284,7 +293,22 @@ export function AdminMemoriesClient() {
             )
           )}
 
-          <ErrorBanner message={narrative.error ?? errors.narrative} className="mt-4" />
+          {(narrative.error || errors.narrative) && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/[0.07] px-4 py-2.5 text-xs font-light text-red-300">
+              <span>{narrative.error ?? errors.narrative}</span>
+              <button
+                type="button"
+                disabled={narrativeBusy}
+                onClick={() => {
+                  setError('narrative', null)
+                  narrative.reload()
+                }}
+                className="shrink-0 rounded-full border border-red-400/25 bg-red-500/10 px-3 py-1 text-[11px] font-normal text-red-200 transition-colors hover:border-red-400/40 hover:bg-red-500/20 hover:text-white disabled:opacity-50"
+              >
+                重新获取
+              </button>
+            </div>
+          )}
         </SpotlightCard>
 
         {/* ═══ Section 2: 记忆纠错 ═══ */}
