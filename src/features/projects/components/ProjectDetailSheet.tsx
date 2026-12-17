@@ -1,8 +1,8 @@
+import Link from 'next/link'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
 import { FiX, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
 import type { Project } from '@/data/projects'
-import { openAIPet } from '@/features/ai-pet/openAIPet'
 import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
 import { TagList } from './TagList'
 
@@ -139,17 +139,14 @@ export function ProjectDetailSheet({
                 </h3>
                 <div className="flex flex-wrap items-center gap-4">
                   {project.action === 'open-ai-pet' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenChange(false)
-                        openAIPet('介绍一下你和这个主站的整体架构')
-                      }}
+                    <Link
+                      href={`/chat?q=${encodeURIComponent('介绍一下你和这个主站的整体架构')}`}
+                      onClick={() => onOpenChange(false)}
                       className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-zinc-200"
                     >
                       <FiMessageCircle className="w-3.5 h-3.5" />
                       立即体验青砚
-                    </button>
+                    </Link>
                   )}
                   {project.links.map(link => (
                     <a

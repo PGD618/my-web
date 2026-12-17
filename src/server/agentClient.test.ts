@@ -36,7 +36,7 @@ describe('fetchAgent', () => {
     expect(init.signal?.aborted).toBe(true)
   })
 
-  it('请求头只带 Content-Type 和 X-Service-Token', async () => {
+  it('请求头只带 Content-Type 和 X-Service-Token，并禁用缓存', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('ok'))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -47,5 +47,17 @@ describe('fetchAgent', () => {
       'Content-Type': 'application/json',
       'X-Service-Token': 'token-value',
     })
+    expect(init.cache).toBe('no-store')
+  })
+
+  it('传外部 signal 时透传到 fetch', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('ok'))
+    vi.stubGlobal('fetch', fetchMock)
+    const ac = new AbortController()
+
+    await fetchAgent('/chat', { method: 'POST', body: '{}', signal: ac.signal })
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect(init.signal).toBe(ac.signal)
   })
 })

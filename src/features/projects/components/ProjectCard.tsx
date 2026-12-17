@@ -1,7 +1,7 @@
+import Link from 'next/link'
 import { FiMessageCircle } from 'react-icons/fi'
 import type { Project } from '@/data/projects'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
-import { openAIPet } from '@/features/ai-pet/openAIPet'
 import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
 import { TagList } from './TagList'
 import { ExternalLinks } from './ExternalLinks'
@@ -78,17 +78,14 @@ export function ProjectCard({
             />
 
             {project.action === 'open-ai-pet' && (
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation()
-                  openAIPet('介绍一下你和这个主站的整体架构')
-                }}
+              <Link
+                href={`/chat?q=${encodeURIComponent('介绍一下你和这个主站的整体架构')}`}
+                onClick={e => e.stopPropagation()}
                 className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-500/10 px-3 py-1 text-[11px] font-mono text-blue-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/20"
               >
                 <FiMessageCircle className="h-3 w-3" />
-                唤醒青砚
-              </button>
+                进入青砚
+              </Link>
             )}
           </div>
         </div>

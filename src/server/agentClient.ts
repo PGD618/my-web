@@ -22,11 +22,26 @@ function getAgentConfig(): { url: string; serviceToken: string } {
  */
 export async function fetchAgent(
   path: string,
-  init: { method?: string; body?: string; search?: string; timeoutMs?: number } = {}
+  init: {
+    method?: string
+    body?: string
+    search?: string
+    timeoutMs?: number
+    signal?: AbortSignal
+  } = {}
 ): Promise<Response> {
   const { url, serviceToken } = getAgentConfig()
   const target = new URL(`${url}${path}`)
   if (init.search) target.search = init.search
+
+  let signal: AbortSignal | undefined
+  if (init.signal && init.timeoutMs) {
+    signal = AbortSignal.any([init.signal, AbortSignal.timeout(init.timeoutMs)])
+  } else if (init.signal) {
+    signal = init.signal
+  } else if (init.timeoutMs) {
+    signal = AbortSignal.timeout(init.timeoutMs)
+  }
 
   return fetch(target, {
     method: init.method ?? 'GET',
@@ -35,7 +50,8 @@ export async function fetchAgent(
       'X-Service-Token': serviceToken,
     },
     body: init.body,
+    cache: 'no-store',
     // 不设超时时，agent 或中间的反向代理卡住会让整个请求挂到平台超时，前端只能看到空错误
-    signal: init.timeoutMs ? AbortSignal.timeout(init.timeoutMs) : undefined,
+    signal,
   })
 }

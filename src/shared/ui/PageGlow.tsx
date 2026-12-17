@@ -23,11 +23,6 @@ const GLOWS = {
     'pointer-events-none fixed -top-[15%] -right-[10%] h-[45%] w-[45%] rounded-full bg-indigo-500/5 blur-[150px] z-0',
     'pointer-events-none fixed -bottom-[15%] -left-[10%] h-[45%] w-[45%] rounded-full bg-amber-500/5 blur-[150px] z-0',
   ],
-  // AI 宠物对话框内部
-  dialog: [
-    'pointer-events-none absolute -top-[20%] -left-[15%] h-[55%] w-[55%] rounded-full bg-blue-500/10 blur-[110px]',
-    'pointer-events-none absolute -bottom-[20%] -right-[15%] h-[55%] w-[55%] rounded-full bg-purple-500/10 blur-[110px]',
-  ],
 } as const
 
 export function PageGlow({ variant }: { variant: keyof typeof GLOWS }) {

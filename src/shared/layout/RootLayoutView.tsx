@@ -1,6 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { NavSidebar } from "@/shared/layout/NavSidebar";
-import { AIPet } from "@/features/ai-pet/components";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -16,7 +15,6 @@ export default function RootLayoutView({ children }: { children: React.ReactNode
         <div className="flex-1 h-full relative flex flex-col min-w-0 overflow-hidden pb-12 md:pb-0">
           {children}
         </div>
-        <AIPet />
       </body>
     </html>
   );

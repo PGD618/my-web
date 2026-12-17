@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { FiHome, FiLayers, FiUser, FiClock } from 'react-icons/fi'
+import { FiHome, FiLayers, FiUser, FiClock, FiMessageSquare } from 'react-icons/fi'
 import type { IconType } from 'react-icons'
 
 const EASTER_EGG_CLICKS = 5
@@ -11,6 +11,7 @@ const EASTER_EGG_WINDOW_MS = 1500
 
 const navItems = [
   { href: '/', icon: FiHome, label: 'Home' },
+  { href: '/chat', icon: FiMessageSquare, label: '青砚' },
   { href: '/projects', icon: FiLayers, label: 'Projects' },
   { href: '/experience', icon: FiClock, label: 'Experience' },
   { href: '/about', icon: FiUser, label: 'About' },
@@ -198,12 +199,12 @@ export function NavSidebar() {
       <nav className="hidden md:flex w-[68px] h-full border-r border-white/[0.06] bg-black/30 backdrop-blur-md flex-col items-center py-7 z-50 shrink-0">
         <LogoEasterEgg isOwner={isOwner} />
         <div className="flex-1 flex flex-col items-center gap-4">
-          {navItems.slice(0, 3).map(item => (
+          {navItems.slice(0, 4).map(item => (
             <NavIcon key={item.href} {...item} active={isActive(item.href)} />
           ))}
         </div>
         <div className="flex flex-col items-center gap-3 pb-2">
-          <NavIcon {...navItems[3]} active={isActive(navItems[3].href)} />
+          <NavIcon {...navItems[4]} active={isActive(navItems[4].href)} />
           {isOwner && <OwnerWorkspaceDot active={isAdminActive} />}
         </div>
       </nav>

@@ -1,93 +1,340 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PERSONA } from './persona'
 import { createSSEParser } from './parseSSE'
 import type { ChatMessage as Message } from './types'
 
+export type StreamStage = 'idle' | 'retrieving' | 'thinking' | 'streaming'
+
+const STORAGE_KEY = 'qingyan:chat:v1'
+const MAX_PERSISTED_MESSAGES = 40
+
+function loadStoredMessages(): Message[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (m): m is Message =>
+        Boolean(m) &&
+        (m.role === 'user' || m.role === 'assistant') &&
+        typeof m.content === 'string' &&
+        m.content.length > 0
+    )
+  } catch {
+    return []
+  }
+}
+
+function saveStoredMessages(messages: Message[]) {
+  if (typeof window === 'undefined') return
+  try {
+    const clean = messages
+      .filter(m => m.content.trim().length > 0)
+      .slice(-MAX_PERSISTED_MESSAGES)
+    if (clean.length === 0) {
+      window.sessionStorage.removeItem(STORAGE_KEY)
+    } else {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(clean))
+    }
+  } catch {
+    // sessionStorage unavailable or quota exceeded
+  }
+}
+
 /**
- * 对话状态 + 发送逻辑：POST /api/chat，按 SSE 增量解析，边收边更新最后一条 assistant 消息。
- * 发送后先插入一个空的占位气泡；出错时如果占位气泡还空着就复用它显示错误。
+ * 面向独立 /chat 工作台的 SSE 对话 Hook：
+ * - 发送瞬间即刻插入占位消息并进入 retrieving 阶段，消除首包前空白卡顿；
+ * - 解析后端 status（retrieving / thinking）与 content / error 事件；
+ * - 通过自适应 requestAnimationFrame 缓冲队列平滑吐字，避免上游大块 chunk 突兀闪现；
+ * - 支持主动停止生成（AbortController）、重新生成、清空重开与 sessionStorage 会话保留。
  */
 export function useChatStream() {
   const [messages, setMessages] = useState<Message[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [streamStage, setStreamStage] = useState<StreamStage>('idle')
+  const [hydrated, setHydrated] = useState(false)
 
-  const send = async (text: string) => {
-    const trimmed = text.trim()
-    if (!trimmed || isLoading) return
+  const messagesRef = useRef<Message[]>([])
+  const isLoadingRef = useRef(false)
+  const abortRef = useRef<AbortController | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const pendingCharsRef = useRef<string[]>([])
+  const displayedTextRef = useRef('')
+  const streamEndedRef = useRef(true)
+  const drainResolveRef = useRef<(() => void) | null>(null)
 
-    const userMessage: Message = { role: 'user', content: trimmed, timestamp: new Date().toISOString() }
-    setMessages(prev => [...prev, userMessage])
-    setIsLoading(true)
+  useEffect(() => {
+    messagesRef.current = messages
+    if (hydrated && !isLoading) {
+      saveStoredMessages(messages)
+    }
+  }, [messages, hydrated, isLoading])
 
-    const history = [...messages, userMessage]
+  // 客户端挂载后从 sessionStorage 恢复当前标签页会话（避免 SSR 水合不一致）
+  useEffect(() => {
+    const restored = loadStoredMessages()
+    if (restored.length > 0) {
+      messagesRef.current = restored
+      setMessages(restored)
+    }
+    setHydrated(true)
+  }, [])
 
-    let placeholderAdded = false
+  const stopDrainLoop = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    if (drainResolveRef.current) {
+      drainResolveRef.current()
+      drainResolveRef.current = null
+    }
+  }, [])
 
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history }),
-      })
+  const updateAssistantContent = useCallback((content: string) => {
+    setMessages(prev => {
+      if (prev.length === 0) return prev
+      const next = [...prev]
+      const last = next[next.length - 1]
+      if (last.role !== 'assistant') return prev
+      // 保留 timestamp，供 agent 侧 2 小时会话护栏判断
+      next[next.length - 1] = { ...last, content }
+      return next
+    })
+  }, [])
 
-      if (!response.ok) throw new Error('Failed to get response')
+  const startDrainLoop = useCallback(() => {
+    if (rafRef.current !== null) return
 
-      const reader = response.body?.getReader()
-      if (!reader) throw new Error('No reader available')
+    const tick = () => {
+      const backlog = pendingCharsRef.current.length
+      if (backlog > 0) {
+        // 后台标签页直接落盘，前台标签页按积压量自适应步长平滑渲染
+        const step =
+          typeof document !== 'undefined' && document.hidden
+            ? backlog
+            : backlog <= 6
+              ? 1
+              : backlog <= 28
+                ? 2
+                : Math.ceil(backlog / 10)
 
-      const parser = createSSEParser()
-      let assistantMessage = ''
+        const slice = pendingCharsRef.current.splice(0, step).join('')
+        displayedTextRef.current += slice
+        setStreamStage('streaming')
+        updateAssistantContent(displayedTextRef.current)
+      }
 
-      setMessages(prev => [...prev, { role: 'assistant', content: '', timestamp: new Date().toISOString() }])
-      placeholderAdded = true
+      if (pendingCharsRef.current.length > 0 || !streamEndedRef.current) {
+        rafRef.current = requestAnimationFrame(tick)
+      } else {
+        rafRef.current = null
+        if (drainResolveRef.current) {
+          drainResolveRef.current()
+          drainResolveRef.current = null
+        }
+      }
+    }
 
-      const handleData = (data: string) => {
-        try {
-          const parsed = JSON.parse(data)
-          if (typeof parsed.content === 'string' && parsed.content) {
-            assistantMessage += parsed.content
+    rafRef.current = requestAnimationFrame(tick)
+  }, [updateAssistantContent])
+
+  // 页面卸载时清理动画帧与未完成的 SSE 请求
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+      }
+    }
+  }, [])
+
+  const runRequest = useCallback(
+    async (text: string, priorMessages: Message[]) => {
+      const trimmed = text.trim()
+      if (!trimmed || isLoadingRef.current) return
+
+      const now = new Date().toISOString()
+      const userMessage: Message = { role: 'user', content: trimmed, timestamp: now }
+      const placeholder: Message = { role: 'assistant', content: '', timestamp: now }
+
+      const nextHistory = [...priorMessages, userMessage]
+      const nextDisplay = [...nextHistory, placeholder]
+
+      messagesRef.current = nextDisplay
+      isLoadingRef.current = true
+      pendingCharsRef.current = []
+      displayedTextRef.current = ''
+      streamEndedRef.current = false
+
+      setMessages(nextDisplay)
+      setIsLoading(true)
+      setStreamStage('retrieving')
+
+      const controller = new AbortController()
+      abortRef.current = controller
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: nextHistory }),
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error(`Request failed (${response.status})`)
+        }
+
+        const reader = response.body?.getReader()
+        if (!reader) {
+          throw new Error('No response stream available')
+        }
+
+        const parser = createSSEParser()
+        let streamError: string | null = null
+
+        const handleData = (raw: string) => {
+          try {
+            const parsed = JSON.parse(raw) as {
+              status?: string
+              content?: string
+              error?: string
+            }
+            if (typeof parsed.error === 'string' && parsed.error) {
+              streamError = parsed.error
+              return
+            }
+            if (parsed.status === 'retrieving' && displayedTextRef.current.length === 0) {
+              setStreamStage('retrieving')
+            } else if (parsed.status === 'thinking' && displayedTextRef.current.length === 0) {
+              setStreamStage('thinking')
+            }
+            if (typeof parsed.content === 'string' && parsed.content) {
+              pendingCharsRef.current.push(...Array.from(parsed.content))
+              startDrainLoop()
+            }
+          } catch (e) {
+            console.warn('Failed to parse SSE payload:', e)
+          }
+        }
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          parser.push(value).forEach(handleData)
+          if (streamError) throw new Error(streamError)
+        }
+        parser.flush().forEach(handleData)
+        if (streamError) throw new Error(streamError)
+
+        streamEndedRef.current = true
+
+        // 等 rAF 队列把最后几十个字平滑吐完再收尾
+        if (pendingCharsRef.current.length > 0 || rafRef.current !== null) {
+          await new Promise<void>(resolve => {
+            drainResolveRef.current = resolve
+            startDrainLoop()
+          })
+        }
+
+        // 如果服务端返回空流，给出温和兜底提示而不是留空白气泡
+        if (!displayedTextRef.current.trim()) {
+          updateAssistantContent(PERSONA.errorReply)
+        }
+      } catch (error) {
+        streamEndedRef.current = true
+        stopDrainLoop()
+        pendingCharsRef.current = []
+
+        if (controller.signal.aborted) {
+          // 用户主动停止：若还没输出任何字就撤掉空占位，已输出部分完整保留
+          if (!displayedTextRef.current.trim()) {
             setMessages(prev => {
-              const next = [...prev]
-              const lastMsg = next[next.length - 1]
-              // 保留 timestamp 等已有字段，避免 agent 侧按时长判断会话护栏时因缺少 timestamp 被跳过
-              next[next.length - 1] = {
-                ...lastMsg,
-                role: 'assistant',
-                content: assistantMessage,
+              const last = prev[prev.length - 1]
+              if (last?.role === 'assistant' && !last.content) {
+                return prev.slice(0, -1)
               }
-              return next
+              return prev
             })
           }
-        } catch (e) {
-          console.error('Failed to parse SSE:', e)
+          return
         }
-      }
 
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        parser.push(value).forEach(handleData)
-      }
-      parser.flush().forEach(handleData)
-    } catch (error) {
-      // 用 warn 不用 error：这个失败已经通过 UI（errorReply 气泡）呈现给用户了，
-      // 不是未处理异常。Next.js dev 模式会把 console.error 弹成全局报错浮层，
-      // 叠在对话框上面，看起来像布局错位，其实只是浮层叠加，不是真的样式问题。
-      console.warn('Chat error:', error)
-      setMessages(prev => {
-        const last = prev[prev.length - 1]
-        // 占位气泡还是空的就直接复用它显示错误；已经流出部分内容则保留，另起一个气泡
-        if (placeholderAdded && last?.role === 'assistant' && !last.content) {
-          return [...prev.slice(0, -1), { ...last, content: PERSONA.errorReply }]
+        console.warn('Chat stream error:', error)
+        setMessages(prev => {
+          const last = prev[prev.length - 1]
+          if (last?.role === 'assistant' && !last.content) {
+            return [...prev.slice(0, -1), { ...last, content: PERSONA.errorReply }]
+          }
+          return [
+            ...prev,
+            { role: 'assistant', content: PERSONA.errorReply, timestamp: new Date().toISOString() },
+          ]
+        })
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null
         }
-        return [...prev, { role: 'assistant', content: PERSONA.errorReply, timestamp: new Date().toISOString() }]
-      })
-    } finally {
-      setIsLoading(false)
-    }
+        isLoadingRef.current = false
+        setIsLoading(false)
+        setStreamStage('idle')
+      }
+    },
+    [startDrainLoop, stopDrainLoop, updateAssistantContent]
+  )
+
+  const send = useCallback(
+    (text: string) => {
+      void runRequest(text, messagesRef.current)
+    },
+    [runRequest]
+  )
+
+  const stop = useCallback(() => {
+    streamEndedRef.current = true
+    pendingCharsRef.current = []
+    stopDrainLoop()
+    abortRef.current?.abort()
+  }, [stopDrainLoop])
+
+  const reset = useCallback(() => {
+    streamEndedRef.current = true
+    pendingCharsRef.current = []
+    displayedTextRef.current = ''
+    stopDrainLoop()
+    abortRef.current?.abort()
+    abortRef.current = null
+    isLoadingRef.current = false
+    messagesRef.current = []
+    setIsLoading(false)
+    setStreamStage('idle')
+    setMessages([])
+    saveStoredMessages([])
+  }, [stopDrainLoop])
+
+  const regenerate = useCallback(() => {
+    if (isLoadingRef.current) return
+    const current = messagesRef.current
+    const lastUserIdx = current.map(m => m.role).lastIndexOf('user')
+    if (lastUserIdx === -1) return
+    const lastUserText = current[lastUserIdx].content
+    const prior = current.slice(0, lastUserIdx)
+    void runRequest(lastUserText, prior)
+  }, [runRequest])
+
+  return {
+    messages,
+    isLoading,
+    streamStage,
+    hydrated,
+    send,
+    stop,
+    reset,
+    regenerate,
   }
-
-  return { messages, isLoading, send }
 }

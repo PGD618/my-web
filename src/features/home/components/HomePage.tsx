@@ -7,7 +7,6 @@ import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { projects } from '@/data/projects'
 import { ProjectBadge, ProjectStatusDot } from '@/features/projects/components/ProjectBadge'
-import { openAIPet } from '@/features/ai-pet/openAIPet'
 import {
   FiArrowRight,
   FiArrowUpRight,
@@ -85,14 +84,13 @@ export default function HomePage() {
                 {/* 底部 CTA + 社交 */}
                 <div className="flex flex-wrap items-center justify-between gap-5 pt-2">
                   <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => openAIPet()}
+                    <Link
+                      href="/chat"
                       className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-medium tracking-wide text-zinc-950 shadow-[0_0_24px_rgba(255,255,255,0.12)] transition-all hover:bg-zinc-200 active:scale-[0.98]"
                     >
                       <FiMessageCircle className="h-3.5 w-3.5" />
                       与青砚对话
-                    </button>
+                    </Link>
                     <Link
                       href="/projects"
                       className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-5 py-2.5 text-xs font-light tracking-wide text-zinc-300 transition-all hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
@@ -154,30 +152,28 @@ export default function HomePage() {
                     </p>
                   </div>
 
-                  {/* 快捷提问胶囊：点一下直接唤醒并发送 */}
+                  {/* 快捷提问胶囊：点一下直达 /chat 并自动发送 */}
                   <div className="space-y-2 pt-1">
                     {QUICK_PROMPTS.map(prompt => (
-                      <button
+                      <Link
                         key={prompt}
-                        type="button"
-                        onClick={() => openAIPet(prompt)}
+                        href={`/chat?q=${encodeURIComponent(prompt)}`}
                         className="group/q flex w-full items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-left text-xs font-light text-zinc-300 transition-all hover:border-blue-400/30 hover:bg-blue-500/[0.08] hover:text-white"
                       >
                         <span className="truncate">{prompt}</span>
                         <FiArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-600 transition-all group-hover/q:text-blue-300 group-hover/q:translate-x-0.5 group-hover/q:-translate-y-0.5" />
-                      </button>
+                      </Link>
                     ))}
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => openAIPet()}
+                <Link
+                  href="/chat"
                   className="group/btn flex items-center justify-between border-t border-white/[0.06] pt-4 text-xs font-mono uppercase tracking-[0.18em] text-zinc-400 transition-colors hover:text-white"
                 >
                   <span>Start Conversation</span>
                   <FiArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
-                </button>
+                </Link>
               </div>
             </SpotlightCard>
           </motion.div>

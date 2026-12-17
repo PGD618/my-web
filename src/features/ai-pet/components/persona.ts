@@ -1,24 +1,44 @@
 /**
- * 青砚 —— 个人主站的常驻 AI 助手人格配置。
+ * 青砚 —— 个人主站的常驻 AI 数字管家配置。
  * 砚台承墨，取「青砚」为名，搭载 MemOS 长期记忆与个人知识检索。
  */
 export const PERSONA = {
   name: '青砚',
   latin: 'Qingyan',
   title: '个人主站的执砚人',
-  tagline: '了解主人的项目、经历与长期记忆',
-  greeting: '我是青砚，替主人守着这座主站。',
-  greetingSub: '关于主人的项目、履历、技术思考或日常碎片，都可以直接问我。',
-  bubble: '与青砚对话',
-  errorReply: '墨干了，这句我没接住。稍后再问我一次。',
-  thinking: '研墨中',
+  tagline: 'MemOS 长期记忆 · 混合知识检索',
+  greeting: '我是青砚，替主人守着这座主站',
+  greetingSub: '关于郭金波的项目实践、技术架构与成长经历，直接问我。',
+  errorReply: '墨干了，这句我没接住。稍后再试一次。',
+  stages: {
+    retrieving: '检索记忆与知识库',
+    thinking: '研墨构思中',
+    streaming: '书写中',
+  },
 } as const
 
-/**
- * 立绘帧列表。目前仅放置单帧静态立绘，避免浏览器发出多余的 404 探测请求；
- * 后续在 public/avatar/ 补充多帧 PNG 后在此追加路径即可自动循环播放。
- */
-export const IDLE_FRAMES = ['/avatar/pgd.png'] as const
+export const AVATAR_SRC = '/avatar/pgd.png'
 
-/** 每帧停留毫秒数 */
-export const FRAME_DURATION = 420
+export interface PromptSuggestion {
+  category: string
+  prompt: string
+}
+
+export const PROMPT_SUGGESTIONS: PromptSuggestion[] = [
+  {
+    category: 'PROFILE',
+    prompt: '简单介绍一下你自己和郭金波',
+  },
+  {
+    category: 'PROJECTS',
+    prompt: '最近在做哪些项目和独立模块？',
+  },
+  {
+    category: 'ARCHITECTURE',
+    prompt: '介绍一下这个主站和青砚的架构',
+  },
+  {
+    category: 'EXPERIENCE',
+    prompt: '聊聊万境千寻和语核科技的实习经历',
+  },
+]
