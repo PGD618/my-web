@@ -15,7 +15,7 @@ export interface PrivateAppRecord extends PrivateAppView {
 
 const VALID_ICONS = new Set<PrivateAppIcon>(['memo', 'finance', 'tool'])
 const VALID_ACCENTS = new Set<PrivateAppAccent>(['emerald', 'amber', 'blue', 'violet'])
-const PROBE_TIMEOUT_MS = 2500
+const PROBE_TIMEOUT_MS = 5000
 
 function sanitizeHttpUrl(raw: string | undefined): string | null {
   const trimmed = raw?.trim()
@@ -81,7 +81,6 @@ export function getPrivateApps(
       envVar: 'PRIVATE_MEMOS_URL',
       icon: 'memo',
       accent: 'emerald',
-      healthPath: '/healthz',
     },
     {
       id: 'beecount',
@@ -92,7 +91,6 @@ export function getPrivateApps(
       envVar: 'PRIVATE_BEECOUNT_URL',
       icon: 'finance',
       accent: 'amber',
-      healthPath: '/health',
     },
   ]
 
