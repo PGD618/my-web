@@ -71,13 +71,13 @@ export default function HomePage() {
                     PGD618 · Full-Stack &amp; AI Systems
                   </div>
 
-                  <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)] font-bold tracking-[-0.03em] leading-[1.12] bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
-                    构建有质感的 <br />
-                    <span className="text-zinc-500 font-medium">全栈产品与独立模块</span>
+                  <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)] font-bold tracking-[-0.01em] leading-[1.18] bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
+                    以码作墨，<br />
+                    <span className="text-zinc-500 font-medium">营造一方数字器物</span>
                   </h1>
 
-                  <p className="max-w-lg text-[15px] sm:text-base font-light leading-[1.8] tracking-wide text-zinc-400">
-                    大三全栈开发者，专注 Web 工程与 AI Agent 应用。这里是我的个人主站——集中承载独立小模块、开源作品，以及常驻其中的个人数字管家「青砚」。
+                  <p className="max-w-lg text-[15px] sm:text-base font-light leading-[1.85] tracking-wide text-zinc-400">
+                    大三全栈开发者，专注 Web 工程与 AI Agent 应用。这里是我的个人主站——安放独立模块与开源作品，也由常驻于此的执砚人「青砚」替我待客。
                   </p>
                 </div>
 
