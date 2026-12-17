@@ -1,3 +1,4 @@
+import type { IconType } from 'react-icons'
 import { FiBriefcase, FiBookOpen, FiUsers } from 'react-icons/fi'
 
 export interface Experience {
@@ -8,7 +9,7 @@ export interface Experience {
   description: string
   highlights: string[]
   tags: string[]
-  icon: any
+  icon: IconType
   type: 'work' | 'education' | 'community'
 }
 
@@ -63,7 +64,7 @@ export const experiences: Experience[] = [
     role: '软件工程 · 本科',
     org: '山西大学',
     orgDesc: '双一流 · 起点普通',
-    description: '大三在读，计算机科学与技术专业。虽然起点普通，但更愿意沉下心多学多做、加倍追赶，踏实打磨每一处细节。',
+    description: '大三在读。虽然起点普通，但更愿意沉下心多学多做、加倍追赶，踏实打磨每一处细节。',
     highlights: [
       '计算机相关奖项若干',
       '自学全栈开发与 TS 系统编程',

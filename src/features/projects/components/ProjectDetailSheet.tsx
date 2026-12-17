@@ -1,8 +1,9 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
-import { FiX, FiArrowUpRight } from 'react-icons/fi'
+import { FiX, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
 import type { Project } from '@/data/projects'
-import { ProjectBadge } from './ProjectBadge'
+import { openAIPet } from '@/features/ai-pet/openAIPet'
+import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
 import { TagList } from './TagList'
 
 export function ProjectDetailSheet({
@@ -34,23 +35,29 @@ export function ProjectDetailSheet({
             {/* 关闭按钮 */}
             <div className="sticky top-0 z-10 flex justify-end p-4 md:p-6 bg-zinc-950/80 backdrop-blur-md">
               <DialogPrimitive.Close asChild>
-                <button className="flex items-center justify-center w-8 h-8 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors">
+                <button
+                  aria-label="关闭详情"
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+                >
                   <FiX className="w-4 h-4" />
                 </button>
               </DialogPrimitive.Close>
             </div>
 
             <div className="px-6 md:px-10 pb-12 md:pb-16 space-y-8 -mt-4">
-              {/* 色条 + 标题 */}
+              {/* 顶线 + 标题 */}
               <div className="space-y-4">
-                <div className={`h-1.5 w-16 rounded-full bg-linear-to-r ${project.gradient}`} />
+                <div className={`h-px w-24 bg-linear-to-r ${project.gradient}`} />
                 <div>
                   <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">{project.title}</h2>
                   <p className="text-zinc-500 text-sm font-mono mt-1 tracking-wide">{project.subtitle}</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <ProjectBadge project={project} />
-                  <span className="text-[11px] font-mono text-zinc-600 uppercase tracking-widest">{project.year}</span>
+                  <ProjectStatusDot status={project.status} />
+                  <span className="text-[11px] font-mono tabular-nums text-zinc-600 uppercase tracking-widest">
+                    {project.year}
+                  </span>
                 </div>
               </div>
 
@@ -114,7 +121,6 @@ export function ProjectDetailSheet({
                 </div>
               )}
 
-              {/* 如果没有 detail 数据，展示卡片已有信息作为兜底 */}
               {!hasDetail && (
                 <div className="space-y-3">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
@@ -125,13 +131,26 @@ export function ProjectDetailSheet({
                 </div>
               )}
 
-              {/* 链接 */}
+              {/* 链接与交互 */}
               <div className="space-y-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                   <span className="w-4 h-px bg-zinc-700" />
-                  链接
+                  链接与体验
                 </h3>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
+                  {project.action === 'open-ai-pet' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenChange(false)
+                        openAIPet('介绍一下你和这个主站的整体架构')
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-zinc-200"
+                    >
+                      <FiMessageCircle className="w-3.5 h-3.5" />
+                      立即体验青砚
+                    </button>
+                  )}
                   {project.links.map(link => (
                     <a
                       key={link.label}

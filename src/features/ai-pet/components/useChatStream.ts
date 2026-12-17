@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { PERSONA } from './persona'
 import { createSSEParser } from './parseSSE'
-import type { ChatMessage as Message, IntentSegment } from './types'
+import type { ChatMessage as Message } from './types'
 
 /**
  * 对话状态 + 发送逻辑：POST /api/chat，按 SSE 增量解析，边收边更新最后一条 assistant 消息。
@@ -21,11 +21,7 @@ export function useChatStream() {
     setMessages(prev => [...prev, userMessage])
     setIsLoading(true)
 
-    // 结构化模式下 assistant 的 content 是空串，回传 history 前用 segments 拼出正文，
-    // 否则后端看到的上一轮回复就是空的
-    const history = [...messages, userMessage].map(m =>
-      m.segments ? { ...m, content: m.segments.map(s => s.content).join('\n\n') } : m
-    )
+    const history = [...messages, userMessage]
 
     let placeholderAdded = false
 
@@ -43,8 +39,6 @@ export function useChatStream() {
 
       const parser = createSSEParser()
       let assistantMessage = ''
-      const segments: IntentSegment[] = []
-      let currentSegment: IntentSegment | null = null
 
       setMessages(prev => [...prev, { role: 'assistant', content: '', timestamp: new Date().toISOString() }])
       placeholderAdded = true
@@ -52,57 +46,14 @@ export function useChatStream() {
       const handleData = (data: string) => {
         try {
           const parsed = JSON.parse(data)
-
-          // 结构化模式
-          if (parsed.type === 'intent_start') {
-            currentSegment = {
-              type: parsed.intent_type,
-              content: '',
-            }
-          } else if (parsed.type === 'content') {
-            if (currentSegment) {
-              // 结构化模式：累加到当前 segment
-              currentSegment.content += parsed.content
-            } else {
-              // 纯文本模式（向后兼容）或单 retrieval 快速路径
-              assistantMessage += parsed.content
-            }
-
-            // 实时更新 UI
-            setMessages(prev => {
-              const next = [...prev]
-              const lastMsg = next[next.length - 1]
-              if (currentSegment) {
-                // 结构化模式：更新 segments
-                const updatedSegments = [...segments]
-                if (updatedSegments.length === 0 || updatedSegments[updatedSegments.length - 1] !== currentSegment) {
-                  updatedSegments.push(currentSegment)
-                }
-                next[next.length - 1] = {
-                  ...lastMsg,
-                  segments: updatedSegments,
-                  content: '', // segments 存在时 content 不用
-                }
-              } else {
-                // 纯文本模式
-                next[next.length - 1] = {
-                  ...lastMsg,
-                  content: assistantMessage,
-                }
-              }
-              return next
-            })
-          } else if (parsed.type === 'intent_end') {
-            if (currentSegment) {
-              segments.push(currentSegment)
-              currentSegment = null
-            }
-          } else if (parsed.content) {
-            // 兜底：旧格式纯文本 SSE（向后兼容）
+          if (typeof parsed.content === 'string' && parsed.content) {
             assistantMessage += parsed.content
             setMessages(prev => {
               const next = [...prev]
+              const lastMsg = next[next.length - 1]
+              // 保留 timestamp 等已有字段，避免 agent 侧按时长判断会话护栏时因缺少 timestamp 被跳过
               next[next.length - 1] = {
+                ...lastMsg,
                 role: 'assistant',
                 content: assistantMessage,
               }
@@ -128,10 +79,10 @@ export function useChatStream() {
       setMessages(prev => {
         const last = prev[prev.length - 1]
         // 占位气泡还是空的就直接复用它显示错误；已经流出部分内容则保留，另起一个气泡
-        if (placeholderAdded && last?.role === 'assistant' && !last.content && !last.segments) {
+        if (placeholderAdded && last?.role === 'assistant' && !last.content) {
           return [...prev.slice(0, -1), { ...last, content: PERSONA.errorReply }]
         }
-        return [...prev, { role: 'assistant', content: PERSONA.errorReply }]
+        return [...prev, { role: 'assistant', content: PERSONA.errorReply, timestamp: new Date().toISOString() }]
       })
     } finally {
       setIsLoading(false)

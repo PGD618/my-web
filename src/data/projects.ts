@@ -1,16 +1,33 @@
-import { FiExternalLink, FiGithub, FiBriefcase } from 'react-icons/fi'
+import type { IconType } from 'react-icons'
+import { FiExternalLink, FiGithub, FiBriefcase, FiGlobe } from 'react-icons/fi'
+
+export type ProjectCategory = 'module' | 'opensource' | 'internship' | 'product'
+export type ProjectStatus = 'live' | 'building' | 'shipped'
+
+export interface ProjectLink {
+  label: string
+  url: string
+  icon?: IconType
+}
 
 export interface Project {
+  id: string
   title: string
   subtitle: string
   description: string
+  category: ProjectCategory
+  status: ProjectStatus
   tags: string[]
   accent: string
   gradient: string
-  links: { label: string; url: string; icon?: any }[]
+  links: ProjectLink[]
   year: string
   featured?: boolean
   internship?: boolean
+  /** 是否在首页「精选作品与模块」中展示 */
+  homeFeatured?: boolean
+  /** 特殊站内交互动作（例如唤醒青砚） */
+  action?: 'open-ai-pet'
   detail?: {
     background?: string
     role?: string
@@ -19,40 +36,54 @@ export interface Project {
   }
 }
 
+/**
+ * 主站作品与独立模块注册表。
+ * 后续新增独立小模块（站内路由 `/apps/<slug>` 或独立域名）或开源项目时，
+ * 只需在此追加一条配置即可自动接入首页精选与 /projects 筛选视图。
+ */
 export const projects: Project[] = [
   {
-    title: '智绘山河——AI"晋"行时',
-    subtitle: 'AI 行程规划 · 竞赛国赛作品',
-    description: '一个集景点展示、美食酒店预订、后台管理于一体的现代旅游服务平台。获得中国大学生计算机设计大赛山西省一等奖，晋级国赛。核心亮点是基于 DeepSeek 大模型的 AI 智能行程规划——通过趣味测验收集偏好，AI 自动生成个性化多日行程。',
-    tags: ['Next.js 16', 'TypeScript', 'Supabase', 'DeepSeek API', 'Zustand', 'ECharts'],
-    accent: 'text-emerald-500',
-    gradient: 'from-emerald-600/20 to-teal-600/10',
+    id: 'zenith-hub',
+    title: 'PGD Studio & 青砚 AI',
+    subtitle: '个人主站与长期记忆 Agent · 持续演进',
+    description: '你正在浏览的这座个人主站及其独立 AI 内核。主站以 Next.js 16 承接未来独立模块与私人控制台，底层对接独立 FastAPI Agent 服务——集双路混合检索（LanceDB + SQLite FTS5）、MemOS 图谱/向量长期记忆与可插拔多模型通道于一体。',
+    category: 'module',
+    status: 'live',
+    tags: ['Next.js 16', 'FastAPI', 'MemOS', 'LanceDB', 'Gemini 4', 'SSE'],
+    accent: 'text-blue-400',
+    gradient: 'from-blue-500/40 via-indigo-500/30 to-transparent',
     links: [
-      { label: 'Website', url: 'https://www.aitourjin.online/', icon: FiExternalLink },
+      { label: 'Live Hub', url: 'https://pgdream.cn', icon: FiGlobe },
+      { label: 'GitHub', url: 'https://github.com/PGD618', icon: FiGithub },
     ],
-    year: '2026.03——2026.05',
+    year: '2026——至今',
     featured: true,
+    homeFeatured: true,
+    action: 'open-ai-pet',
     detail: {
-      background: '将山西深厚的文化特色与现代科技相融合，紧扣旅游热潮下突出的山西旅游成本高、规划难等问题，设计了从规划到出行的全流程服务平台。未来有意向与山西文旅局合作，助力家乡文旅宣传。',
-      role: '团队唯一开发，兼任产品设计与测试。独立负责全部前后端代码、AI 行程规划模块、数据库设计与产品交互流程。',
+      background: '想把个人网站从静态名片升级为「公开作品集 + 私人数字中枢 + 常驻 AI 分身」：访客可以直接向青砚了解我的经历、项目与思考，而站主本人登录后可管理长期记忆并直达私人自托管服务。',
+      role: '独立架构设计与全栈实现，涵盖 Next.js 展示与 BFF 代理层、Python RAG/记忆服务、MemOS 集成与部署运维。',
       highlights: [
-        '基于 DeepSeek + RAG 的 AI 行程规划引擎：DashScope text-embedding-v4 + Supabase pgvector 构建山西文化知识库，通过结构化 system prompt 生成带地理校验的 JSON 行程',
-        '模块化架构与可扩展性：相较同类智能体模块化程度高，引入新工具后可手动调整逻辑，节约因知识库变化导致的模型微调成本',
-        '可视化交互体验：摒弃传统长对话，通过模块可视化帮助用户匹配出行偏好，打造沉浸式个性化旅游体验',
-        'AI 实时对话修改行程：生成后可通过自然语言聊天调整细节，PrePlanAgent 维护统一上下文',
-        '全栈 TypeScript 架构 + 完整后台：Next.js 16 App Router + Supabase + Tailwind CSS v4，支持景点/美食/酒店/轮播图/趣味测试的 CRUD 管理',
+        '双仓库单向解耦架构：my-web 负责身份认证（bcrypt + jose JWT + IP 限速）与轻量代理，my-web-agent 专注检索、记忆与模型编排，跨服务靠 X-Service-Token 守住信任边界',
+        '长期记忆与身份隔离：接入 MemOS（Neo4j + Qdrant）承载站主长期记忆；owner 对话在 SSE 结束后经 BackgroundTasks 异步写入且按原话哈希查重，guest 只读不写并靠提示词守隐私红线',
+        '多轮混合检索链路：会话护栏（50 轮 / 2 小时）+ 滑动窗口摘要压缩 + 轻量模型指代消解改写，LanceDB 向量与 SQLite FTS5 trigram 混合召回',
+        '可插拔多模型工厂：显式支持 Gemini 4 / Claude / OpenAI 兼容通道，按主回答、轻量改写与后台叙述分档配置模型与思考强度',
       ],
-      learnings: '独立负责一个完整全栈产品从 0 到 1 的交付，兼任产品设计与测试，深刻理解了"代码写得好"和"产品拿得出手"之间的差距。同时意识到技术不只是工具，更是连接家乡文化与现代需求的桥梁。',
+      learnings: '从自研四表审核流到整体迁移 MemOS，深刻体会到个人工程里「做减法」和「守边界」的价值——把复杂基础设施交给专业组件，把精力留在真正体现产品体验的地方。',
     },
   },
   {
+    id: 'spirit-ai-workflow',
     title: '万境千寻 · 实习项目',
-    internship: true,
     subtitle: 'Workflow 开发 · 万境千寻（北京）',
     description: 'Mozbrain / CapturEx 具身智能机器人平台，面向客户 POC 交付的机器人作业 Workflow 引擎。基于自研 Overmind 框架搭建图状态机式工作流骨架，并针对不同产线场景做业务改造与埋点监控建设。',
+    category: 'internship',
+    status: 'shipped',
+    internship: true,
+    homeFeatured: true,
     tags: ['Python', 'Overmind', 'ROS2', 'gRPC', 'WebSocket', 'FastAPI', 'Docker'],
-    accent: 'text-sky-500',
-    gradient: 'from-sky-600/20 to-cyan-600/10',
+    accent: 'text-sky-400',
+    gradient: 'from-sky-500/40 via-cyan-500/20 to-transparent',
     links: [
       { label: 'Company', url: 'https://www.spirit-ai.com/', icon: FiBriefcase },
     ],
@@ -69,13 +100,16 @@ export const projects: Project[] = [
     },
   },
   {
+    id: 'noumi-server',
     title: 'Noumi Server',
-    internship: true,
     subtitle: 'AI Agent 平台 · 语核科技',
     description: '参与研发的 AI Agent 编排平台，采用 Monorepo 架构，集成了前端交互、后端控制面、AI Proxy 与 Docker 容器编排。涉及用户 workspace、认证鉴权、AI 模型接入等全栈能力。',
+    category: 'internship',
+    status: 'shipped',
+    internship: true,
     tags: ['Bun/Hono', 'React', 'TypeScript', 'Prisma', 'PostgreSQL', 'Docker', 'AI SDK'],
-    accent: 'text-violet-500',
-    gradient: 'from-violet-600/20 to-purple-600/10',
+    accent: 'text-violet-400',
+    gradient: 'from-violet-500/40 via-purple-500/20 to-transparent',
     links: [
       { label: 'Website', url: 'https://noumi.ai/', icon: FiExternalLink },
       { label: 'Company', url: 'https://langcore.cn/', icon: FiBriefcase },
@@ -94,12 +128,72 @@ export const projects: Project[] = [
     },
   },
   {
+    id: 'aitourjin',
+    title: '智绘山河——AI"晋"行时',
+    subtitle: 'AI 行程规划 · 竞赛国赛作品',
+    description: '一个集景点展示、美食酒店预订、后台管理于一体的现代旅游服务平台。获得中国大学生计算机设计大赛山西省一等奖，晋级国赛。核心亮点是基于 DeepSeek 与 RAG 的 AI 智能行程规划。',
+    category: 'product',
+    status: 'live',
+    featured: true,
+    homeFeatured: true,
+    tags: ['Next.js 16', 'TypeScript', 'Supabase', 'DeepSeek API', 'Zustand', 'ECharts'],
+    accent: 'text-emerald-400',
+    gradient: 'from-emerald-500/40 via-teal-500/20 to-transparent',
+    links: [
+      { label: 'Website', url: 'https://www.aitourjin.online/', icon: FiExternalLink },
+    ],
+    year: '2026.03——2026.05',
+    detail: {
+      background: '将山西深厚的文化特色与现代科技相融合，紧扣旅游热潮下突出的山西旅游成本高、规划难等问题，设计了从规划到出行的全流程服务平台。未来有意向与山西文旅局合作，助力家乡文旅宣传。',
+      role: '团队唯一开发，兼任产品设计与测试。独立负责全部前后端代码、AI 行程规划模块、数据库设计与产品交互流程。',
+      highlights: [
+        '基于 DeepSeek + RAG 的 AI 行程规划引擎：DashScope text-embedding-v4 + Supabase pgvector 构建山西文化知识库，通过结构化 system prompt 生成带地理校验的 JSON 行程',
+        '模块化架构与可扩展性：相较同类智能体模块化程度高，引入新工具后可手动调整逻辑，节约因知识库变化导致的模型微调成本',
+        '可视化交互体验：摒弃传统长对话，通过模块可视化帮助用户匹配出行偏好，打造沉浸式个性化旅游体验',
+        'AI 实时对话修改行程：生成后可通过自然语言聊天调整细节，PrePlanAgent 维护统一上下文',
+        '全栈 TypeScript 架构 + 完整后台：Next.js 16 App Router + Supabase + Tailwind CSS v4，支持景点/美食/酒店/轮播图/趣味测试的 CRUD 管理',
+      ],
+      learnings: '独立负责一个完整全栈产品从 0 到 1 的交付，兼任产品设计与测试，深刻理解了"代码写得好"和"产品拿得出手"之间的差距。同时意识到技术不只是工具，更是连接家乡文化与现代需求的桥梁。',
+    },
+  },
+  {
+    id: 'golden-nanmu-music',
+    title: '金丝楠音乐',
+    subtitle: '开源本地音乐播放器 · Tauri + Rust',
+    description: '一个使用 Rust + Tauri 构建的本地无损音乐播放器，从零起步 4 小时交付。支持本地 FLAC 元数据解析、播放列表管理、LRC 歌词滚动同步、全局快捷键与系统托盘。',
+    category: 'opensource',
+    status: 'shipped',
+    tags: ['Tauri', 'Rust', 'React', 'TypeScript'],
+    accent: 'text-amber-400',
+    gradient: 'from-amber-500/40 via-yellow-500/20 to-transparent',
+    links: [
+      { label: 'GitHub', url: 'https://github.com/PGD618/Golden-Nanmu-Wood-Music', icon: FiGithub },
+    ],
+    year: '2026.03',
+    detail: {
+      background: '自己攒了不少 FLAC 高音质音乐却找不到一款 UI 好看的本地播放器，恰逢网安比赛要求全程内网不能联网，于是比赛前一晚用 4 小时借助 AI 完成了整个项目的开发。名字取自"金丝楠"谐音"金思楠"——藏着一个"金"字，也藏着一个对某人的念想，是未来个人 IP 的雏形。',
+      role: '独立开发，全程由 AI 辅助完成，包括 Rust 后端与 React 前端。',
+      highlights: [
+        '音频元数据解析：Rust lofty 库读取本地音乐文件的封面、歌手、歌词等元数据',
+        '本地音乐库管理：文件夹选择 + 递归扫描 + Tauri asset protocol 加载本地文件',
+        '播放控制完整：播放/暂停/上下首、顺序/随机/单曲循环、进度拖动、音量调节',
+        '歌词滚动同步：解析 LRC 时间戳，实现歌词自动高亮与平滑滚动',
+        '全局快捷键：录制自定义快捷键，支持窗口最小化时后台控制',
+        '系统托盘：关闭窗口隐藏到托盘，开机自启动',
+      ],
+      learnings: '4 小时从零交付一个完整桌面应用，验证了 AI 辅助开发在紧急场景下的可行性。同时也体会到，好的工具类产品不仅要功能完整，更要让用户在使用时感受到设计的美感和细节。',
+    },
+  },
+  {
+    id: 'pp-diary',
     title: 'PP的日记',
     subtitle: '个人日记应用 · Next.js + Supabase',
     description: '一个小而美的个人日记应用，支持用户注册登录、创建/编辑/删除日记、标签分类管理。内置粉色/蓝色双主题切换，采用 Framer Motion 交互动画，全响应式设计。',
+    category: 'product',
+    status: 'live',
     tags: ['Next.js 15', 'TypeScript', 'Supabase', 'Auth', 'Framer Motion'],
-    accent: 'text-pink-500',
-    gradient: 'from-pink-600/20 to-rose-600/10',
+    accent: 'text-pink-400',
+    gradient: 'from-pink-500/35 via-rose-500/20 to-transparent',
     links: [
       { label: 'Website', url: 'https://pp-s-diary.vercel.app/', icon: FiExternalLink },
     ],
@@ -118,37 +212,15 @@ export const projects: Project[] = [
     },
   },
   {
-    title: '金丝楠音乐',
-    subtitle: '开源本地音乐播放器 · Rust + AI 开发',
-    description: '一个使用 Rust 构建的本地音乐播放器，纯 AI 辅助开发，从 0 基础起步4小时完成。支持本地音频播放、播放列表管理、基础音频控制，是学习 Rust 系统编程的一次完整实践。',
-    tags: ['Tauri', 'Rust', 'React', 'TypeScript'],
-    accent: 'text-yellow-500',
-    gradient: 'from-yellow-600/20 to-amber-600/10',
-    links: [
-      { label: 'GitHub', url: 'https://github.com/PGD618/Golden-Nanmu-Wood-Music', icon: FiGithub },
-    ],
-    year: '2026.03——2026.03',
-    detail: {
-      background: '自己攒了不少 FLAC 高音质音乐却找不到一款 UI 好看的本地播放器，恰逢网安比赛要求全程内网不能联网，于是比赛前一晚用 4 小时借助 AI 完成了整个项目的开发。名字取自"金丝楠"谐音"金思楠"——藏着一个"金"字，也藏着一个对某人的念想，是未来个人 IP 的雏形。',
-      role: '独立开发，全程由 AI 辅助完成，包括 Rust 后端与 React 前端。',
-      highlights: [
-        '音频元数据解析：Rust lofty 库读取本地音乐文件的封面、歌手、歌词等元数据',
-        '本地音乐库管理：文件夹选择 + 递归扫描 + Tauri asset protocol 加载本地文件',
-        '播放控制完整：播放/暂停/上下首、顺序/随机/单曲循环、进度拖动、音量调节',
-        '歌词滚动同步：解析 LRC 时间戳，实现歌词自动高亮与平滑滚动',
-        '全局快捷键：录制自定义快捷键，支持窗口最小化时后台控制',
-        '系统托盘：关闭窗口隐藏到托盘，开机自启动',
-      ],
-      learnings: '4 小时从零交付一个完整桌面应用，验证了 AI 辅助开发在紧急场景下的可行性。同时也体会到，好的工具类产品不仅要功能完整，更要让用户在使用时感受到设计的美感和细节。',
-    },
-  },
-  {
+    id: 'sxu-cnta',
     title: 'CNTA 招生官网',
-    subtitle: '协会宣传 · 山西大学计网协会',
-    description: '作为山西大学计算机与网络技术协会的部长，为协会打造的招生宣传网站。展示协会文化、技术方向、活动风采，吸引新成员加入。开源项目，持续维护。',
+    subtitle: '开源协会站点 · 山西大学计网协会',
+    description: '作为山西大学计算机与网络技术协会技术部部长，为协会打造的招生宣传网站。展示协会文化、技术方向、竞赛成果与活动风采，开源持续维护。',
+    category: 'opensource',
+    status: 'live',
     tags: ['Next.js', 'TypeScript', 'Framer Motion', 'Tailwind CSS'],
-    accent: 'text-cyan-500',
-    gradient: 'from-cyan-600/20 to-sky-600/10',
+    accent: 'text-cyan-400',
+    gradient: 'from-cyan-500/35 via-sky-500/20 to-transparent',
     links: [
       { label: 'Website', url: 'https://www.sxu-cnta.online/', icon: FiExternalLink },
       { label: 'GitHub', url: 'https://github.com/PGD618/sxu-cnta', icon: FiGithub },

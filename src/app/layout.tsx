@@ -26,13 +26,6 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true },
   },
-  alternates: {
-    types: {
-      'application/rss+xml': [
-        { url: '/feed.xml', title: `${site.siteName} RSS Feed` }
-      ],
-    },
-  },
 };
 
 export { default } from "@/shared/layout/RootLayoutView";

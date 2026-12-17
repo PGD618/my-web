@@ -6,106 +6,294 @@ import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { EASE_OUT } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
-import { FiDatabase, FiArrowRight } from 'react-icons/fi'
+import { SpotlightCard } from '@/shared/ui/SpotlightCard'
+import {
+  FiDatabase,
+  FiArrowRight,
+  FiArrowUpRight,
+  FiFeather,
+  FiCreditCard,
+  FiBox,
+  FiLock,
+} from 'react-icons/fi'
 import { LogoutButton } from '@/features/admin/components/LogoutButton'
 import { ErrorBanner } from '@/features/admin/components/ErrorBanner'
 import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
+import type {
+  PrivateAppAccent,
+  PrivateAppIcon,
+  PrivateAppStatus,
+  PrivateAppView,
+} from '@/features/admin/types'
 
-interface Entry {
-  href: string
-  icon: typeof FiDatabase
-  title: string
-  subtitle: string
-  description?: string
-  countEndpoint?: string
+const ICON_MAP: Record<PrivateAppIcon, typeof FiBox> = {
+  memo: FiFeather,
+  finance: FiCreditCard,
+  tool: FiBox,
 }
 
-// 记忆模块已完全切到 MemOS，审核/冲突裁决/合并提案/自传都不存在了，只剩记忆浏览。
-const ENTRIES: Entry[] = [
-  {
-    href: '/admin/memories',
-    icon: FiDatabase,
-    title: '记忆浏览',
-    subtitle: 'MemOS Memories',
-    description: '浏览、删除、纠错 MemOS 里存的记忆',
-    countEndpoint: '/api/admin/memories',
+const ACCENT_MAP: Record<
+  PrivateAppAccent,
+  { glow: string; iconBg: string; hoverText: string }
+> = {
+  emerald: {
+    glow: 'rgba(16, 185, 129, 0.12)',
+    iconBg: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
+    hoverText: 'group-hover:text-emerald-300',
   },
-]
+  amber: {
+    glow: 'rgba(245, 158, 11, 0.12)',
+    iconBg: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
+    hoverText: 'group-hover:text-amber-300',
+  },
+  blue: {
+    glow: 'rgba(59, 130, 246, 0.12)',
+    iconBg: 'border-blue-500/20 bg-blue-500/10 text-blue-400',
+    hoverText: 'group-hover:text-blue-300',
+  },
+  violet: {
+    glow: 'rgba(139, 92, 246, 0.12)',
+    iconBg: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
+    hoverText: 'group-hover:text-violet-300',
+  },
+}
 
-export function AdminDashboardClient() {
-  const [counts, setCounts] = useState<Record<string, number>>({})
+function StatusPill({ status }: { status?: PrivateAppStatus }) {
+  if (!status) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
+        <span className="h-1.5 w-1.5 rounded-full bg-zinc-700 animate-pulse" />
+        Checking
+      </span>
+    )
+  }
+  if (status === 'online') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-emerald-400/90">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+        Online
+      </span>
+    )
+  }
+  if (status === 'offline') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-500">
+        <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />
+        Offline
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
+      <span className="h-1.5 w-1.5 rounded-full bg-zinc-800" />
+      Unset
+    </span>
+  )
+}
+
+export function AdminDashboardClient({
+  privateApps,
+}: {
+  privateApps: PrivateAppView[]
+}) {
+  const [memoryCount, setMemoryCount] = useState<number | undefined>(undefined)
+  const [statuses, setStatuses] = useState<Record<string, PrivateAppStatus>>({})
   const [error, setError] = useState('')
   const router = useRouter()
 
   useEffect(() => {
-    // 多个计数接口并行请求，所以不用 useAdminResource（单 url），但 401/403 跳转和 res.ok 判断共用 fetchAdminJson
-    ENTRIES.forEach(entry => {
-      if (!entry.countEndpoint) return
-      fetchAdminJson(entry.countEndpoint, router)
-        .then(result => {
-          if (result.kind === 'http') {
-            setError(`部分计数加载失败（${result.status}）`)
-          } else if (result.kind === 'ok') {
-            const data = result.json as { items?: unknown[] }
-            setCounts(prev => ({ ...prev, [entry.href]: data.items?.length ?? 0 }))
-          }
-        })
-        .catch(() => setError('部分计数加载失败'))
-    })
+    fetchAdminJson('/api/admin/memories', router)
+      .then(result => {
+        if (result.kind === 'http') {
+          setError(`记忆计数加载失败（${result.status}）`)
+        } else if (result.kind === 'ok') {
+          const data = result.json as { items?: unknown[] }
+          setMemoryCount(data.items?.length ?? 0)
+        }
+      })
+      .catch(() => setError('记忆计数加载失败'))
+
+    fetchAdminJson('/api/admin/private-apps/status', router)
+      .then(result => {
+        if (result.kind === 'ok') {
+          const data = result.json as { statuses?: Record<string, PrivateAppStatus> }
+          if (data.statuses) setStatuses(data.statuses)
+        }
+      })
+      .catch(() => {
+        // 状态探测失败不影响入口卡片使用
+      })
   }, [router])
 
   return (
-    <div className="relative h-full overflow-hidden bg-zinc-950 px-6 py-10 md:px-[5vw]">
+    <div className="custom-scrollbar relative h-full overflow-x-hidden overflow-y-auto bg-zinc-950 px-6 py-10 md:px-[5vw]">
       <PageGlow variant="admin" />
+      <div className="studio-grid pointer-events-none fixed inset-0 opacity-40 z-0" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: EASE_OUT }}
-        className="relative z-10 mx-auto max-w-3xl"
+        className="relative z-10 mx-auto max-w-4xl space-y-12"
       >
-        <div className="mb-8 flex items-center justify-between">
-          <h1 className="text-sm font-bold tracking-wide text-white">管理后台</h1>
+        {/* ═══ 顶部栏 ═══ */}
+        <header className="flex items-center justify-between gap-4 border-b border-white/5 pb-6">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-zinc-300">
+              <FiLock className="h-4 w-4" />
+            </div>
+            <div>
+              <h1 className="text-base font-semibold tracking-wide text-white">
+                Private Workspace
+              </h1>
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-500">
+                Owner Console · Only Visible To You
+              </p>
+            </div>
+          </div>
           <LogoutButton />
-        </div>
+        </header>
 
         <ErrorBanner message={error} />
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          {ENTRIES.map(entry => {
-            const Icon = entry.icon
-            const count = entry.countEndpoint ? counts[entry.href] : undefined
-            return (
-              <Link
-                key={entry.href}
-                href={entry.href}
-                className="group rounded-[32px] border border-white/5 bg-zinc-900/60 p-6 backdrop-blur-xl shadow-2xl shadow-black/60 transition-colors hover:border-white/10"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-zinc-400">
-                    <Icon className="h-4 w-4" />
+        {/* ═══ 私人应用入口（Memos / BeeCount / 扩展服务） ═══ */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-500">
+              Private Apps
+            </h2>
+            <span className="text-[10px] font-mono text-zinc-700">
+              Server-only · Zero public exposure
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {privateApps.map(app => {
+              const Icon = ICON_MAP[app.icon]
+              const accent = ACCENT_MAP[app.accent]
+              const status = app.url ? statuses[app.id] : 'unconfigured'
+
+              if (!app.url) {
+                return (
+                  <div
+                    key={app.id}
+                    className="rounded-[28px] border border-dashed border-white/10 bg-zinc-900/25 p-6 backdrop-blur-md"
+                  >
+                    <div className="mb-5 flex items-center justify-between">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-zinc-500">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <StatusPill status="unconfigured" />
+                    </div>
+                    <h3 className="text-sm font-semibold tracking-wide text-zinc-300">
+                      {app.name}
+                    </h3>
+                    <p className="mt-0.5 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
+                      {app.subtitle}
+                    </p>
+                    <p className="mt-3 text-xs font-light leading-relaxed text-zinc-500">
+                      {app.description}
+                    </p>
+                    {app.envVar && (
+                      <p className="mt-4 inline-block rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 text-[10px] font-mono text-zinc-500">
+                        配置 {app.envVar} 后启用
+                      </p>
+                    )}
                   </div>
-                  {count !== undefined && count > 0 && (
-                    <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                      {count}
+                )
+              }
+
+              return (
+                <a
+                  key={app.id}
+                  href={app.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group block"
+                >
+                  <SpotlightCard
+                    glowColor={accent.glow}
+                    className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/70"
+                  >
+                    <div className="flex h-full flex-col justify-between">
+                      <div>
+                        <div className="mb-5 flex items-center justify-between">
+                          <div
+                            className={`flex h-10 w-10 items-center justify-center rounded-2xl border ${accent.iconBg}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <StatusPill status={status} />
+                        </div>
+                        <h3 className="text-base font-semibold tracking-wide text-white">
+                          {app.name}
+                        </h3>
+                        <p className="mt-0.5 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
+                          {app.subtitle}
+                        </p>
+                        <p className="mt-3 text-xs font-light leading-relaxed text-zinc-400">
+                          {app.description}
+                        </p>
+                      </div>
+
+                      <div
+                        className={`mt-6 flex items-center justify-between border-t border-white/5 pt-4 text-xs font-light text-zinc-500 transition-colors ${accent.hoverText}`}
+                      >
+                        <span className="truncate font-mono text-[11px] opacity-70">
+                          {app.url.replace(/^https?:\/\//, '')}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          打开
+                          <FiArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </SpotlightCard>
+                </a>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* ═══ 青砚与记忆中枢 ═══ */}
+        <section className="space-y-4">
+          <h2 className="text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-500">
+            Agent &amp; Memory
+          </h2>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Link href="/admin/memories" className="group block">
+              <SpotlightCard
+                glowColor="rgba(59, 130, 246, 0.12)"
+                className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/70"
+              >
+                <div className="mb-5 flex items-center justify-between">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-blue-500/20 bg-blue-500/10 text-blue-400">
+                    <FiDatabase className="h-4 w-4" />
+                  </div>
+                  {memoryCount !== undefined && (
+                    <span className="rounded-full border border-blue-500/25 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-mono tabular-nums text-blue-300">
+                      {memoryCount} 条记忆
                     </span>
                   )}
                 </div>
-                <h2 className="text-sm font-bold tracking-wide text-white">{entry.title}</h2>
-                <p className="mb-4 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
-                  {entry.subtitle}
+                <h3 className="text-base font-semibold tracking-wide text-white">
+                  青砚记忆库
+                </h3>
+                <p className="mt-0.5 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
+                  MemOS Memories
                 </p>
-                {entry.description && (
-                  <p className="-mt-2 mb-4 text-xs font-light tracking-wide text-zinc-500">{entry.description}</p>
-                )}
-                <div className="flex items-center gap-1 text-xs font-light tracking-wide text-zinc-500 transition-colors group-hover:text-blue-300">
-                  查看
-                  <FiArrowRight className="h-3 w-3" />
+                <p className="mt-3 text-xs font-light leading-relaxed text-zinc-400">
+                  查看「青砚眼中的你」、归并浏览、手动删除与纠错反馈
+                </p>
+                <div className="mt-6 flex items-center gap-1 border-t border-white/5 pt-4 text-xs font-light text-zinc-500 transition-colors group-hover:text-blue-300">
+                  进入管理
+                  <FiArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </div>
-              </Link>
-            )
-          })}
-        </div>
+              </SpotlightCard>
+            </Link>
+          </div>
+        </section>
       </motion.div>
     </div>
   )

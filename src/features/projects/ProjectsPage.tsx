@@ -4,17 +4,38 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
-import { FiCode, FiLayers, FiBriefcase } from 'react-icons/fi'
+import { FiLayers } from 'react-icons/fi'
 import { projects, type Project } from '@/data/projects'
 import { ProjectCard } from '@/features/projects/components/ProjectCard'
 import { ProjectDetailSheet } from '@/features/projects/components/ProjectDetailSheet'
 
-const containerVariants = staggerContainer({ stagger: 0.08, delay: 0.15 })
-const itemVariants = fadeUpItem({ offset: 24, duration: 0.6 })
+const containerVariants = staggerContainer({ stagger: 0.07, delay: 0.12 })
+const itemVariants = fadeUpItem({ offset: 20, duration: 0.55 })
+
+type FilterKey = 'all' | 'modules' | 'internship' | 'product'
+
+const FILTERS: { key: FilterKey; label: string; match: (p: Project) => boolean }[] = [
+  { key: 'all', label: '全部', match: () => true },
+  {
+    key: 'modules',
+    label: '模块与开源',
+    match: p => p.category === 'module' || p.category === 'opensource',
+  },
+  { key: 'internship', label: '实习项目', match: p => p.category === 'internship' },
+  { key: 'product', label: '独立产品', match: p => p.category === 'product' },
+]
 
 export default function ProjectsPage() {
+  const [filter, setFilter] = useState<FilterKey>('all')
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [open, setOpen] = useState(false)
+
+  const activeFilter = FILTERS.find(f => f.key === filter) ?? FILTERS[0]
+  const visible = projects.filter(activeFilter.match)
+
+  // 仅在「全部」视图里将 flagship 模块置顶大图展示，其余平铺网格
+  const featuredItems = filter === 'all' ? visible.filter(p => p.featured) : []
+  const gridItems = filter === 'all' ? visible.filter(p => !p.featured) : visible
 
   const handleCardClick = (project: Project) => {
     setSelectedProject(project)
@@ -29,80 +50,109 @@ export default function ProjectsPage() {
   return (
     <div className="relative h-full overflow-y-auto overflow-x-hidden bg-zinc-950 custom-scrollbar">
       <PageGlow variant="projects" />
+      <div
+        aria-hidden="true"
+        className="studio-grid pointer-events-none fixed inset-0 z-0 opacity-35"
+      />
 
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="relative z-10 max-w-250 mx-auto px-6 md:px-[5vw] py-[8vh] space-y-14"
+        className="relative z-10 mx-auto max-w-260 px-6 md:px-[5vw] py-[8vh] space-y-12"
       >
         {/* ═══ Header ═══ */}
         <motion.section variants={itemVariants} className="space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-zinc-400 uppercase tracking-[0.2em]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-zinc-400 uppercase tracking-[0.2em]">
             <FiLayers className="text-blue-400" />
-            Projects · 作品
+            Works &amp; Modules · 作品与独立模块
           </div>
-          <div>
-            <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white leading-[1.1]">
-              我做过的<span className="text-zinc-500">东西</span>
-            </h1>
-            <p className="text-zinc-500 text-base mt-3 font-light tracking-wide max-w-xl">
-              每个项目都是一次探索，记录着我从想法到实现的完整旅程。
-              点击卡片了解更多。
-            </p>
+
+          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white leading-[1.1]">
+                构建与<span className="text-zinc-500">实验场</span>
+              </h1>
+              <p className="text-zinc-500 text-base mt-3 font-light tracking-wide max-w-xl">
+                收纳独立小模块、开源项目与工程实践。点击任意卡片查看架构与细节。
+              </p>
+            </div>
+
+            {/* 极简分类过滤胶囊 */}
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.07] bg-zinc-900/50 p-1.5 backdrop-blur-md self-start md:self-auto">
+              {FILTERS.map(item => {
+                const count = projects.filter(item.match).length
+                const active = filter === item.key
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setFilter(item.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs transition-all ${
+                      active
+                        ? 'bg-white text-zinc-950 font-medium shadow-sm'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <span
+                      className={`text-[10px] font-mono tabular-nums ${
+                        active ? 'text-zinc-600' : 'text-zinc-600'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </motion.section>
 
-        {/* ═══ 实习项目 ═══ */}
-        <motion.section variants={itemVariants}>
-          <div className="space-y-4 mb-6">
-            <h2 className="text-xs font-bold uppercase tracking-[0.3em] text-zinc-600 flex items-center gap-2">
-              <FiBriefcase /> 实习项目
-            </h2>
-          </div>
-          <div className="space-y-4">
-            {projects.filter(p => p.internship).map(p => (
-              <ProjectCard key={p.title} project={p} variant="internship" onClick={() => handleCardClick(p)} />
+        {/* ═══ Flagship 主打作品 ═══ */}
+        {featuredItems.length > 0 && (
+          <motion.section variants={itemVariants} className="space-y-5">
+            {featuredItems.map(p => (
+              <ProjectCard
+                key={p.id}
+                project={p}
+                variant="featured"
+                onClick={() => handleCardClick(p)}
+              />
             ))}
-          </div>
-        </motion.section>
-
-        {/* ═══ 分隔线 ═══ */}
-        <motion.div variants={itemVariants} className="relative py-4">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-zinc-800/60" />
-          </div>
-          <div className="relative flex justify-center">
-            <span className="bg-zinc-950 px-4 text-[10px] font-mono text-zinc-600 uppercase tracking-[0.3em]">
-              Personal Projects
-            </span>
-          </div>
-        </motion.div>
-
-        {/* ═══ 主打项目 ═══ */}
-        {projects.filter(p => p.featured).map(p => (
-          <motion.section key={p.title} variants={itemVariants}>
-            <ProjectCard project={p} variant="featured" onClick={() => handleCardClick(p)} />
           </motion.section>
-        ))}
+        )}
 
-        {/* ═══ 其他项目卡片网格 ═══ */}
-        <motion.section variants={itemVariants} className="space-y-6">
-          <h2 className="text-xs font-bold uppercase tracking-[0.3em] text-zinc-600 flex items-center gap-2">
-            <FiCode /> 更多作品
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {projects.filter(p => !p.featured && !p.internship).map(p => (
-              <ProjectCard key={p.title} project={p} variant="grid" onClick={() => handleCardClick(p)} />
-            ))}
-          </div>
-        </motion.section>
+        {/* ═══ 模块与作品网格 ═══ */}
+        {gridItems.length > 0 && (
+          <motion.section variants={itemVariants} className="space-y-5">
+            {featuredItems.length > 0 && (
+              <div className="flex items-center gap-4 pt-2">
+                <span className="text-[10px] font-mono uppercase tracking-[0.28em] text-zinc-600">
+                  More Works &amp; Open Source
+                </span>
+                <div className="h-px flex-1 bg-white/[0.06]" />
+              </div>
+            )}
 
-        {/* ═══ 底部提示 ═══ */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {gridItems.map(p => (
+                <ProjectCard
+                  key={p.id}
+                  project={p}
+                  variant="grid"
+                  onClick={() => handleCardClick(p)}
+                />
+              ))}
+            </div>
+          </motion.section>
+        )}
+
+        {/* ═══ 未来独立模块扩展槽提示 ═══ */}
         <motion.div variants={itemVariants} className="text-center pt-4">
-          <div className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-zinc-900/20 border border-dashed border-zinc-800 text-xs text-zinc-600 font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse" />
-            More projects brewing · 持续更新中
+          <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-zinc-900/30 border border-dashed border-white/10 text-[11px] text-zinc-500 font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/70 animate-pulse" />
+            More independent modules &amp; open-source tools brewing
           </div>
         </motion.div>
       </motion.div>

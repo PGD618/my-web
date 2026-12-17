@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion'
 import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
-import { FiCalendar, FiMapPin } from 'react-icons/fi'
+import { FiCalendar } from 'react-icons/fi'
 import { experiences, typeConfig } from '@/data/experiences'
 
 const containerVariants = staggerContainer({ stagger: 0.1, delay: 0.15 })

@@ -1,8 +1,6 @@
-// 后台各接口的响应类型。字段名以 Python 后端为准
+// 后台各接口与私人控制台的共享类型。
+// MemOS 记忆接口字段名以 Python 后端为准
 // （my-web-agent/src/agent/api/admin/memories.py、memory/memos_client.py）。
-//
-// 记忆模块已完全切到 MemOS（见 docs/MEMORY_OPTIMIZATIONS.md），不再有本地的
-// confirmed_facts/profile_card/semantic_entries/自传 等结构。
 
 // ─── GET /admin/memories ───
 
@@ -24,4 +22,22 @@ export interface MemoryNarrative {
   text: string
   memory_count: number
   cached: boolean
+}
+
+// ─── 私人应用入口（仅站主登录后由服务端下发） ───
+
+export type PrivateAppIcon = 'memo' | 'finance' | 'tool'
+export type PrivateAppAccent = 'emerald' | 'amber' | 'blue' | 'violet'
+export type PrivateAppStatus = 'online' | 'offline' | 'unconfigured'
+
+export interface PrivateAppView {
+  id: string
+  name: string
+  subtitle: string
+  description: string
+  /** 未配置环境变量时为 null，前端显示配置提示而非外链 */
+  url: string | null
+  envVar?: string
+  icon: PrivateAppIcon
+  accent: PrivateAppAccent
 }

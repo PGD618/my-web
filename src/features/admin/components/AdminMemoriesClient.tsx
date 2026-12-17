@@ -136,7 +136,7 @@ export function AdminMemoriesClient() {
       <AdminCard className="mb-6 p-4">
         <p className="mb-2 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">纠错</p>
         <p className="mb-3 text-xs font-light text-zinc-500">
-          记错了就在这里说一遍，比如"不对，是明天"——MemOS 会按这句话修正已有记忆，不是新增一条。
+          记错了就在这里说一遍，比如「不对，是明天」——MemOS 会按这句话修正已有记忆，不是新增一条。
         </p>
         <div className="flex gap-2">
           <input
@@ -166,32 +166,34 @@ export function AdminMemoriesClient() {
       {loading ? (
         <LoadingText />
       ) : (
-        <p className="mb-3 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">原始记忆</p>
-        <ReviewList
-          items={items}
-          getKey={item => item.id}
-          emptyLabel="暂无记忆"
-          renderItem={item => (
-            <AdminCard className="flex items-start justify-between gap-4 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-white">{item.text}</p>
-                <p className="mt-1 text-[10px] text-zinc-600">
-                  {item.created_at}
-                  {(item.duplicate_ids?.length ?? 0) > 0 && (
-                    <span className="ml-2 text-zinc-500">另有 {item.duplicate_ids?.length} 条相似记忆已折叠</span>
-                  )}
-                </p>
-              </div>
-              <ActionButton
-                icon={FiTrash2}
-                label="删除"
-                variant="danger"
-                disabled={processingId === item.id}
-                onClick={() => setConfirmDeleteId(item.id)}
-              />
-            </AdminCard>
-          )}
-        />
+        <>
+          <p className="mb-3 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">原始记忆</p>
+          <ReviewList
+            items={items}
+            getKey={item => item.id}
+            emptyLabel="暂无记忆"
+            renderItem={item => (
+              <AdminCard className="flex items-start justify-between gap-4 p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-white">{item.text}</p>
+                  <p className="mt-1 text-[10px] text-zinc-600">
+                    {item.created_at}
+                    {(item.duplicate_ids?.length ?? 0) > 0 && (
+                      <span className="ml-2 text-zinc-500">另有 {item.duplicate_ids?.length} 条相似记忆已折叠</span>
+                    )}
+                  </p>
+                </div>
+                <ActionButton
+                  icon={FiTrash2}
+                  label="删除"
+                  variant="danger"
+                  disabled={processingId === item.id}
+                  onClick={() => setConfirmDeleteId(item.id)}
+                />
+              </AdminCard>
+            )}
+          />
+        </>
       )}
     </AdminPageShell>
   )

@@ -1,7 +1,7 @@
-// 站点级元信息，layout 的 metadata / openGraph / twitter 共用
+// 站点级元信息，layout 的 metadata / openGraph / twitter / sitemap 共用
 export const site = {
   url: 'https://pgdream.cn',
-  title: 'PGD618 | Digital Garden',
-  siteName: 'PGD618 Digital Garden',
-  description: 'Sophomore Full-stack Developer. 数字花园 — 记录技术、思考与成长的碎片。',
+  title: 'PGD618 | Studio & Hub',
+  siteName: 'PGD618 Studio',
+  description: 'Full-stack Developer & AI Systems Builder. 个人主站 — 独立模块、开源项目与个人 AI 管家「青砚」。',
 }

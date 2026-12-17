@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export default function RootLayoutView({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark h-full">
+    <html lang="zh-CN" suppressHydrationWarning className="dark h-full">
       <body
         className={`${geistSans.variable} ${geistMono.variable} bg-zinc-950 text-zinc-200 h-full overflow-hidden flex antialiased`}
         suppressHydrationWarning

@@ -15,16 +15,33 @@ import { ChatInput } from './ChatInput'
 interface AIPetDialogProps {
   isOpen: boolean
   onClose: () => void
+  pendingPrompt?: { id: number; text: string } | null
+  onPendingPromptConsumed?: () => void
 }
 
-const SUGGESTIONS = ['你是谁？', '最近在做什么项目？', '聊聊你的技术栈']
+const SUGGESTIONS = ['你是谁？', '最近在做什么项目？', '介绍一下这个主站和青砚的架构']
 
-export function AIPetDialog({ isOpen, onClose }: AIPetDialogProps) {
+export function AIPetDialog({
+  isOpen,
+  onClose,
+  pendingPrompt,
+  onPendingPromptConsumed,
+}: AIPetDialogProps) {
   const [input, setInput] = useState('')
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const consumedPromptIdRef = useRef<number | null>(null)
 
   const { messages, isLoading, send } = useChatStream()
+
+  // 从首页或其他模块点击预设问题唤起时，自动发出该提问（ref 防 StrictMode 重复触发）
+  useEffect(() => {
+    if (!isOpen || !pendingPrompt || isLoading) return
+    if (consumedPromptIdRef.current === pendingPrompt.id) return
+    consumedPromptIdRef.current = pendingPrompt.id
+    send(pendingPrompt.text)
+    onPendingPromptConsumed?.()
+  }, [isOpen, pendingPrompt, isLoading, send, onPendingPromptConsumed])
 
   const copyMessage = async (idx: number, content: string) => {
     await navigator.clipboard.writeText(content)

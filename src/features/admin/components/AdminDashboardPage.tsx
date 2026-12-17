@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getRoleFromCookies } from '@/server/auth'
+import { getPrivateAppViews } from '@/server/privateApps'
 import { AdminDashboardClient } from './AdminDashboardClient'
 
 export default async function AdminDashboardPage() {
@@ -11,5 +12,7 @@ export default async function AdminDashboardPage() {
     redirect('/admin/login')
   }
 
-  return <AdminDashboardClient />
+  const privateApps = getPrivateAppViews()
+
+  return <AdminDashboardClient privateApps={privateApps} />
 }

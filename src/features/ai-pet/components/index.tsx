@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { EASE_OUT } from '@/shared/motion/motion'
+import { onOpenAIPet } from '../openAIPet'
 import { AIPetDialog } from './AIPetDialog'
 import { PERSONA, IDLE_FRAMES, FRAME_DURATION } from './persona'
 import { useFrameAnimation } from './useFrameAnimation'
@@ -11,6 +12,16 @@ import { useFrameAnimation } from './useFrameAnimation'
 export function AIPet() {
   const [isOpen, setIsOpen] = useState(false)
   const [hovered, setHovered] = useState(false)
+  const [pendingPrompt, setPendingPrompt] = useState<{ id: number; text: string } | null>(null)
+
+  useEffect(() => {
+    return onOpenAIPet(({ prompt }) => {
+      setIsOpen(true)
+      if (prompt?.trim()) {
+        setPendingPrompt({ id: Date.now(), text: prompt.trim() })
+      }
+    })
+  }, [])
 
   // 悬停时帧率提高，像是被叫到后抬头
   const { src } = useFrameAnimation(
@@ -66,7 +77,12 @@ export function AIPet() {
         </motion.div>
       </motion.button>
 
-      <AIPetDialog isOpen={isOpen} onClose={() => setIsOpen(false)} />
+      <AIPetDialog
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        pendingPrompt={pendingPrompt}
+        onPendingPromptConsumed={() => setPendingPrompt(null)}
+      />
     </>
   )
 }

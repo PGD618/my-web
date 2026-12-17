@@ -1,5 +1,5 @@
-import { FiMail, FiMapPin, FiMusic, FiHeart, FiUsers } from 'react-icons/fi'
-import { SiWechat } from 'react-icons/si'
+import { FiMail, FiMusic, FiHeart, FiUsers, FiMessageSquare } from 'react-icons/fi'
+import { SiGithub } from 'react-icons/si'
 
 // 粉龄基准：2026 年为 12 年许嵩老粉 / 10 年林俊杰粉，之后每年 +1
 const FAN_YEARS_BASE_YEAR = 2026
@@ -40,7 +40,7 @@ export const goals = [
 ]
 
 export const contacts = [
-  { icon: FiMail, label: '飞书', desc: '随时在线 · 消息秒回' },
-  { icon: SiWechat, label: '微信', desc: 'gjb200618' },
-  { icon: FiMapPin, label: '电话', desc: '17735746180' },
+  { icon: FiMail, label: '邮箱', desc: 'guojinbo618@gmail.com' },
+  { icon: SiGithub, label: 'GitHub', desc: 'github.com/PGD618' },
+  { icon: FiMessageSquare, label: '飞书', desc: '随时在线 · 消息秒回' },
 ]
