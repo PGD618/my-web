@@ -1,128 +1,210 @@
 ﻿'use client'
 
+import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
-import { FiCalendar } from 'react-icons/fi'
+import { SpotlightCard } from '@/shared/ui/SpotlightCard'
+import { FiCalendar, FiArrowRight, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
 import { experiences, typeConfig } from '@/data/experiences'
 
-const containerVariants = staggerContainer({ stagger: 0.1, delay: 0.15 })
-const itemVariants = fadeUpItem({ offset: 24, duration: 0.6 })
+const containerVariants = staggerContainer({ stagger: 0.08, delay: 0.12 })
+const itemVariants = fadeUpItem({ offset: 20, duration: 0.55 })
 
 export default function ExperiencePage() {
+  const workCount = experiences.filter(e => e.type === 'work').length
+  const communityCount = experiences.filter(e => e.type === 'community').length
+
   return (
     <div className="relative h-full overflow-y-auto overflow-x-hidden bg-zinc-950 custom-scrollbar">
       <PageGlow variant="experience" />
+      <div
+        aria-hidden="true"
+        className="studio-grid pointer-events-none fixed inset-0 z-0 opacity-40 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_80%)]"
+      />
 
       <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="relative z-10 max-w-225 mx-auto px-6 md:px-[5vw] py-[8vh] space-y-14"
+        className="relative z-10 mx-auto max-w-260 px-6 md:px-[5vw] py-[8vh] space-y-12"
       >
         {/* ═══ Header ═══ */}
         <motion.section variants={itemVariants} className="space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono text-zinc-400 uppercase tracking-[0.2em]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-400">
             <FiCalendar className="text-blue-400" />
             Experience · 履历
           </div>
-          <div>
-            <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white leading-[1.1]">
-              我的<span className="text-zinc-500">时间线</span>
-            </h1>
-            <p className="text-zinc-500 text-base mt-3 font-light tracking-wide max-w-xl">
-              从校园到职场，每一步都是成长的印记。
-              记录走过的路，也提醒自己继续向前。
-            </p>
+
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h1 className="font-serif text-4xl md:text-5xl font-semibold tracking-[0.02em] text-white leading-[1.18]">
+                履历<span className="text-zinc-500 font-medium">时间线</span>
+              </h1>
+              <p className="mt-3 max-w-xl text-sm sm:text-base font-light leading-relaxed tracking-wide text-zinc-400">
+                从校园社区到 AI Agent 商业平台与具身智能产线，记录每一段扎实的工程步履。
+              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-3 self-start rounded-2xl border border-white/[0.07] bg-zinc-900/45 px-4 py-2 text-[11px] font-mono text-zinc-400 backdrop-blur-md md:self-auto">
+              <span className="tabular-nums text-zinc-200">{workCount} 段实习</span>
+              <span className="h-3 w-px bg-white/10" />
+              <span className="tabular-nums">{communityCount} 段社团</span>
+              <span className="h-3 w-px bg-white/10" />
+              <span>本科在读</span>
+            </div>
           </div>
         </motion.section>
 
         {/* ═══ Timeline ═══ */}
         <motion.section variants={itemVariants} className="relative">
-          {/* 竖线 */}
-          <div className="absolute left-4.5 md:left-5.5 top-0 bottom-0 w-px bg-zinc-800" />
+          {/* 渐隐竖线 */}
+          <div
+            aria-hidden="true"
+            className="absolute left-[13px] md:left-[17px] top-3 bottom-3 w-px bg-linear-to-b from-white/20 via-white/10 to-transparent"
+          />
 
-          <div className="space-y-10">
-            {experiences.map((exp, i) => {
+          <div className="space-y-6">
+            {experiences.map(exp => {
               const cfg = typeConfig[exp.type]
+              const Icon = exp.icon
               return (
-                <div key={i} className="relative pl-12 md:pl-14">
+                <div key={exp.id} className="relative pl-10 md:pl-12">
                   {/* 时间线节点 */}
-                  <div className={`absolute left-2.5 md:left-3.5 top-1.5 w-4.5 h-4.5 rounded-full bg-zinc-950 border-2 ${cfg.dotColor} z-10 flex items-center justify-center`}>
-                    <div className={`w-1.5 h-1.5 rounded-full ${cfg.lineColor}`} />
+                  <div
+                    aria-hidden="true"
+                    className="absolute left-[7px] md:left-[11px] top-7 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-white/15 bg-zinc-950 ring-4 ring-zinc-950"
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${cfg.dot} ${
+                        exp.current ? 'shadow-[0_0_8px_rgba(96,165,250,0.9)]' : 'opacity-80'
+                      }`}
+                    />
                   </div>
 
-                  {/* 卡片 */}
-                  <div className="group relative overflow-hidden rounded-3xl bg-zinc-900/30 border border-white/5 backdrop-blur-sm transition-all duration-500 hover:bg-zinc-900/60 hover:border-white/10 hover:-translate-y-0.5">
-                    {/* 顶部类型色条 */}
-                    <div className={`h-1 w-full bg-linear-to-r from-transparent via-current opacity-30 ${cfg.lineColor.replace('bg-', 'text-')}`} />
+                  {/* 经历卡片 */}
+                  <SpotlightCard
+                    glowColor={cfg.glow}
+                    topHairline={false}
+                    className="group rounded-[28px] border border-white/[0.07] bg-zinc-900/40 backdrop-blur-xl transition-all duration-500 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/65"
+                  >
+                    <div className={`h-px w-full bg-linear-to-r ${cfg.hairline}`} />
 
-                    <div className="p-6 md:p-7 space-y-4">
-                      {/* 时间 + 类型徽章 */}
-                      <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">
+                    <div className="p-6 md:p-7 space-y-5">
+                      {/* 顶部元信息 */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-mono tracking-wider ${cfg.badge}`}
+                          >
+                            {cfg.label}
+                          </span>
+                          {exp.current && (
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-400/90">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                              进行中
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono text-[11px] tabular-nums tracking-wider text-zinc-500">
                           {exp.period}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded-full text-[8px] font-mono uppercase tracking-widest border ${cfg.dotColor} ${cfg.bgGlow} ${cfg.dotColor.replace('border-', 'text-')}`}>
-                          {exp.type === 'work' ? '工作' : exp.type === 'education' ? '教育' : '社区'}
                         </span>
                       </div>
 
-                      {/* 角色 + 组织 */}
+                      {/* 角色与组织 */}
                       <div>
-                        <h3 className="text-white font-bold text-lg tracking-wide group-hover:text-blue-400 transition-colors">
+                        <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-white">
                           {exp.role}
-                        </h3>
-                        <p className="text-zinc-400 text-sm mt-0.5 flex items-center gap-1.5">
-                          <exp.icon className="w-3.5 h-3.5 text-zinc-600" />
-                          {exp.org}
-                          {exp.orgDesc && <span className="text-zinc-600 text-xs font-mono">· {exp.orgDesc}</span>}
+                        </h2>
+                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm font-light text-zinc-300">
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                          <span>{exp.org}</span>
+                          {exp.orgDesc && (
+                            <span className="font-mono text-xs text-zinc-500">
+                              · {exp.orgDesc}
+                            </span>
+                          )}
                         </p>
                       </div>
 
                       {/* 描述 */}
-                      <p className="text-zinc-400 text-sm leading-relaxed">
+                      <p className="text-sm font-light leading-[1.85] text-zinc-400">
                         {exp.description}
                       </p>
 
-                      {/* 亮点列表 */}
-                      <ul className="space-y-1.5">
-                        {exp.highlights.map((h, j) => (
-                          <li key={j} className="flex items-start gap-2 text-zinc-500 text-xs">
-                            <span className={`w-1 h-1 rounded-full ${cfg.lineColor} mt-1.5 shrink-0`} />
-                            {h}
+                      {/* 关键成果 */}
+                      <ul className="space-y-2">
+                        {exp.highlights.map((h, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2.5 text-xs sm:text-[13px] font-light leading-[1.75] text-zinc-400"
+                          >
+                            <span
+                              className={`mt-2 h-1 w-1 shrink-0 rounded-full ${cfg.dot} opacity-70`}
+                            />
+                            <span>{h}</span>
                           </li>
                         ))}
                       </ul>
 
-                      {/* 标签 */}
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {exp.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="px-2.5 py-1 rounded-full bg-zinc-800/50 border border-zinc-800 text-[10px] font-mono text-zinc-400 tracking-wide"
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                      {/* 底部标签 + 青砚追问 */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.05] pt-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {exp.tags.map(tag => (
+                            <span
+                              key={tag}
+                              className="rounded-md border border-white/[0.05] bg-white/[0.03] px-2.5 py-0.5 font-mono text-[10px] tracking-wide text-zinc-400"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+
+                        <Link
+                          href={`/chat?q=${encodeURIComponent(exp.askPrompt)}`}
+                          className="group/ask inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 transition-colors hover:text-zinc-200"
+                        >
+                          <FiMessageCircle className="h-3 w-3" />
+                          <span>问问青砚</span>
+                          <FiArrowUpRight className="h-3 w-3 transition-transform group-hover/ask:translate-x-0.5 group-hover/ask:-translate-y-0.5" />
+                        </Link>
                       </div>
                     </div>
-                  </div>
+                  </SpotlightCard>
                 </div>
               )
             })}
           </div>
         </motion.section>
 
-        {/* ═══ Footer ═══ */}
-        <motion.div variants={itemVariants} className="text-center pt-4">
-          <div className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-zinc-900/20 border border-dashed border-zinc-800 text-xs text-zinc-600 font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 animate-pulse" />
-            To be continued · 未完待续
+        {/* ═══ 底部串联与页脚 ═══ */}
+        <motion.div
+          variants={itemVariants}
+          className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.05] pt-6"
+        >
+          <span className="inline-flex items-center gap-2 text-[11px] font-mono text-zinc-500">
+            <span className="h-1.5 w-1.5 rounded-full bg-zinc-600 animate-pulse" />
+            To be continued · 行路未止
+          </span>
+
+          <div className="flex items-center gap-5 text-xs font-mono text-zinc-500">
+            <Link
+              href="/projects"
+              className="group inline-flex items-center gap-1 transition-colors hover:text-white"
+            >
+              对应作品与模块
+              <FiArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              href="/about"
+              className="group inline-flex items-center gap-1 transition-colors hover:text-white"
+            >
+              关于我
+              <FiArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </Link>
           </div>
         </motion.div>
       </motion.div>
     </div>
   )
 }
-

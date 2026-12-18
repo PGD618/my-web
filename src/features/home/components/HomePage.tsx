@@ -71,7 +71,7 @@ export default function HomePage() {
                     PGD618 · Full-Stack &amp; AI Systems
                   </div>
 
-                  <h1 className="text-[clamp(2.2rem,4.2vw,3.6rem)] font-bold tracking-[-0.01em] leading-[1.18] bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
+                  <h1 className="font-serif text-[clamp(2.2rem,4.1vw,3.5rem)] font-semibold tracking-[0.02em] leading-[1.24] bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
                     以码作墨，<br />
                     <span className="text-zinc-500 font-medium">营造一方数字器物</span>
                   </h1>

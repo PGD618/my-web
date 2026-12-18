@@ -179,7 +179,7 @@ export function ChatPage() {
                 QINGYAN · DIGITAL COMPANION
               </p>
 
-              <h2 className="mt-3 bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-transparent">
+              <h2 className="mt-3 font-serif bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-2xl sm:text-[28px] font-semibold tracking-[0.02em] text-transparent">
                 {PERSONA.greeting}
               </h2>
 

@@ -1,14 +1,24 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Serif_SC } from "next/font/google";
 import { NavSidebar } from "@/shared/layout/NavSidebar";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const notoSerifSC = Noto_Serif_SC({
+  variable: "--font-noto-serif-sc",
+  weight: ["500", "600", "700"],
+  display: "swap",
+  preload: false,
+});
 
 export default function RootLayoutView({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning className="dark h-full">
+    <html
+      lang="zh-CN"
+      suppressHydrationWarning
+      className={`dark h-full ${geistSans.variable} ${geistMono.variable} ${notoSerifSC.variable}`}
+    >
       <body
-        className={`${geistSans.variable} ${geistMono.variable} bg-zinc-950 text-zinc-200 h-full overflow-hidden flex antialiased`}
+        className="font-sans bg-zinc-950 text-zinc-200 h-full overflow-hidden flex antialiased"
         suppressHydrationWarning
       >
         <NavSidebar />

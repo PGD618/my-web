@@ -1,5 +1,12 @@
 ﻿@import "tailwindcss";
 
+/* --- Tailwind 4 字体变量映射（修复 Geist / Geist Mono 未生效，并补充精致中文与衬线字体栈） --- */
+@theme inline {
+  --font-sans: var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: var(--font-noto-serif-sc), "Songti SC", "Noto Serif CJK SC", "STSong", Georgia, serif;
+}
+
 /* --- Tailwind 4 自定义工具类 --- */
 
 @utility scrollbar-hide {
