@@ -2,15 +2,22 @@
 
 import { useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
-import { EASE_OUT, SPRING_SNAPPY, staggerContainer, fadeUpItem } from '@/shared/motion/motion'
+import {
+  EASE_OUT,
+  SPRING_SNAPPY,
+  staggerContainer,
+  fadeUpItem,
+  maskRiseItem,
+} from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { FiLayers } from 'react-icons/fi'
 import { projects, type Project } from '@/data/projects'
 import { ProjectCard } from '@/features/projects/components/ProjectCard'
 import { ProjectDetailSheet } from '@/features/projects/components/ProjectDetailSheet'
 
-const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.05 })
+const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.12 })
 const itemVariants = fadeUpItem({ offset: 14, duration: 0.5 })
+const titleMask = maskRiseItem({ delay: 0.06, duration: 0.68 })
 
 type FilterKey = 'all' | 'modules' | 'internship' | 'product'
 
@@ -70,8 +77,10 @@ export default function ProjectsPage() {
 
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
-              <h1 className="font-serif text-4xl md:text-5xl font-semibold tracking-[0.02em] text-white leading-[1.18]">
-                构建与<span className="text-zinc-500 font-medium">实验场</span>
+              <h1 className="overflow-hidden pb-1 font-serif text-4xl md:text-5xl font-semibold tracking-[0.02em] text-white leading-[1.18]">
+                <motion.span variants={titleMask} className="block">
+                  构建与<span className="text-zinc-500 font-medium">实验场</span>
+                </motion.span>
               </h1>
               <p className="text-zinc-500 text-base mt-3 font-light tracking-wide max-w-xl">
                 收纳独立小模块、开源项目与工程实践。点击任意卡片查看架构与细节。

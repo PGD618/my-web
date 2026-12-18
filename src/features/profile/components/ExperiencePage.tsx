@@ -2,14 +2,22 @@
 
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { EASE_OUT, staggerContainer, fadeUpItem } from '@/shared/motion/motion'
+import {
+  EASE_OUT,
+  staggerContainer,
+  fadeUpItem,
+  slideInXItem,
+  maskRiseItem,
+} from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { FiCalendar, FiArrowRight, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
 import { experiences, typeConfig } from '@/data/experiences'
 
-const containerVariants = staggerContainer({ stagger: 0.075, delay: 0.05 })
+const containerVariants = staggerContainer({ stagger: 0.085, delay: 0.14 })
 const itemVariants = fadeUpItem({ offset: 14, duration: 0.52 })
+const timelineCardVariants = slideInXItem({ offset: -16, duration: 0.56 })
+const titleMask = maskRiseItem({ delay: 0.06, duration: 0.68 })
 
 export default function ExperiencePage() {
   const workCount = experiences.filter(e => e.type === 'work').length
@@ -38,8 +46,10 @@ export default function ExperiencePage() {
 
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <h1 className="font-serif text-4xl md:text-5xl font-semibold tracking-[0.02em] text-white leading-[1.18]">
-                履历<span className="text-zinc-500 font-medium">时间线</span>
+              <h1 className="overflow-hidden pb-1 font-serif text-4xl md:text-5xl font-semibold tracking-[0.02em] text-white leading-[1.18]">
+                <motion.span variants={titleMask} className="block">
+                  履历<span className="text-zinc-500 font-medium">时间线</span>
+                </motion.span>
               </h1>
               <p className="mt-3 max-w-xl text-sm sm:text-base font-light leading-relaxed tracking-wide text-zinc-400">
                 从校园社区到 AI Agent 商业平台与具身智能产线，记录每一段扎实的工程步履。
@@ -68,18 +78,21 @@ export default function ExperiencePage() {
           />
 
           <div className="space-y-6">
-            {experiences.map(exp => {
+            {experiences.map((exp, idx) => {
               const cfg = typeConfig[exp.type]
               const Icon = exp.icon
               return (
                 <motion.div
                   key={exp.id}
-                  variants={itemVariants}
+                  variants={timelineCardVariants}
                   className="relative pl-10 md:pl-12"
                 >
-                  {/* 时间线节点 */}
-                  <div
+                  {/* 时间线节点：随纵轴下降依次轻绽 */}
+                  <motion.div
                     aria-hidden="true"
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.36, delay: 0.22 + idx * 0.1, ease: EASE_OUT }}
                     className="absolute left-[7px] md:left-[11px] top-7 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-white/15 bg-zinc-950 ring-4 ring-zinc-950"
                   >
                     <span
@@ -87,7 +100,7 @@ export default function ExperiencePage() {
                         exp.current ? 'shadow-[0_0_8px_rgba(96,165,250,0.9)]' : 'opacity-80'
                       }`}
                     />
-                  </div>
+                  </motion.div>
 
                   {/* 经历卡片 */}
                   <SpotlightCard

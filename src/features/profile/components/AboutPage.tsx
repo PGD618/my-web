@@ -2,8 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
-import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  EASE_OUT,
+  staggerContainer,
+  fadeUpItem,
+  scaleInItem,
+  maskRiseItem,
+} from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import {
@@ -20,8 +26,10 @@ import {
 } from 'react-icons/fi'
 import { tags, stats, hobbies, personality, goals, contacts } from '@/data/profile'
 
-const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.05 })
+const containerVariants = staggerContainer({ stagger: 0.065, delay: 0.12 })
 const itemVariants = fadeUpItem({ offset: 14, duration: 0.52 })
+const statCardVariants = scaleInItem({ scale: 0.94, y: 10, duration: 0.48 })
+const titleMask = maskRiseItem({ delay: 0.08, duration: 0.68 })
 
 export default function AboutPage() {
   const [copiedValue, setCopiedValue] = useState<string | null>(null)
@@ -62,8 +70,10 @@ export default function AboutPage() {
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div className="space-y-3">
               <div className="flex flex-wrap items-baseline gap-3.5">
-                <h1 className="font-serif text-4xl md:text-5xl font-semibold tracking-[0.03em] text-white leading-[1.16]">
-                  郭金波
+                <h1 className="overflow-hidden pb-1 font-serif text-4xl md:text-5xl font-semibold tracking-[0.03em] text-white leading-[1.16]">
+                  <motion.span variants={titleMask} className="block">
+                    郭金波
+                  </motion.span>
                 </h1>
                 <span className="font-mono text-xs uppercase tracking-[0.22em] text-zinc-500">
                   PGD618
@@ -107,18 +117,17 @@ export default function AboutPage() {
           {/* 4 项轻量数字卡 */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
             {stats.map(s => (
-              <SpotlightCard
-                key={s.label}
-                className="rounded-[24px] border border-white/[0.06] bg-zinc-900/35 p-5 backdrop-blur-md transition-colors duration-300 hover:border-white/12"
-              >
-                <div className="text-xl sm:text-2xl font-semibold tracking-tight text-white tabular-nums">
-                  {s.value}
-                </div>
-                <div className="mt-1.5 text-xs font-light text-zinc-300">{s.label}</div>
-                <div className="mt-1 text-[10px] font-mono tracking-wider text-zinc-600">
-                  {s.note}
-                </div>
-              </SpotlightCard>
+              <motion.div key={s.label} variants={statCardVariants}>
+                <SpotlightCard className="h-full rounded-[24px] border border-white/[0.06] bg-zinc-900/35 p-5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-white/12">
+                  <div className="text-xl sm:text-2xl font-semibold tracking-tight text-white tabular-nums">
+                    {s.value}
+                  </div>
+                  <div className="mt-1.5 text-xs font-light text-zinc-300">{s.label}</div>
+                  <div className="mt-1 text-[10px] font-mono tracking-wider text-zinc-600">
+                    {s.note}
+                  </div>
+                </SpotlightCard>
+              </motion.div>
             ))}
           </div>
         </motion.section>
@@ -139,7 +148,14 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <blockquote className="mt-6 rounded-2xl border border-white/[0.06] border-l-2 border-l-white/30 bg-white/[0.02] px-5 py-4">
+            <blockquote className="relative mt-6 overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] px-5 py-4 pl-6">
+              <motion.span
+                aria-hidden="true"
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ duration: 0.72, delay: 0.28, ease: EASE_OUT }}
+                className="absolute inset-y-0 left-0 w-0.5 origin-top bg-white/35"
+              />
               <p className="font-serif text-[15px] tracking-[0.03em] text-zinc-200">
                 「代码可以改，情绪不能崩」
               </p>
@@ -283,17 +299,33 @@ export default function AboutPage() {
                               : 'text-zinc-500 group-hover/c:text-zinc-300'
                           }`}
                         >
-                          {isCopied ? (
-                            <>
-                              <FiCheck className="h-3 w-3" />
-                              已复制
-                            </>
-                          ) : (
-                            <>
-                              <FiCopy className="h-3 w-3" />
-                              复制
-                            </>
-                          )}
+                          <AnimatePresence mode="wait" initial={false}>
+                            {isCopied ? (
+                              <motion.span
+                                key="copied"
+                                initial={{ opacity: 0, scale: 0.8 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.8 }}
+                                transition={{ duration: 0.16, ease: EASE_OUT }}
+                                className="inline-flex items-center gap-1"
+                              >
+                                <FiCheck className="h-3 w-3" />
+                                已复制
+                              </motion.span>
+                            ) : (
+                              <motion.span
+                                key="copy"
+                                initial={{ opacity: 0, scale: 0.8 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.8 }}
+                                transition={{ duration: 0.16, ease: EASE_OUT }}
+                                className="inline-flex items-center gap-1"
+                              >
+                                <FiCopy className="h-3 w-3" />
+                                复制
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
                         </span>
                       </div>
                       <div className="mt-4">

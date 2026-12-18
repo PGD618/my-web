@@ -1,10 +1,15 @@
 import Link from 'next/link'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
+import { motion } from 'framer-motion'
 import { FiX, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
 import type { Project } from '@/data/projects'
+import { slideInXItem, staggerContainer } from '@/shared/motion/motion'
 import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
 import { TagList } from './TagList'
+
+const sheetContainer = staggerContainer({ stagger: 0.05, delay: 0.08 })
+const sheetSection = slideInXItem({ offset: 16, duration: 0.45 })
 
 export function ProjectDetailSheet({
   project,
@@ -44,12 +49,18 @@ export function ProjectDetailSheet({
               </DialogPrimitive.Close>
             </div>
 
-            <div className="px-6 md:px-10 pb-12 md:pb-16 space-y-8 -mt-4">
+            <motion.div
+              key={project.id}
+              variants={sheetContainer}
+              initial="hidden"
+              animate="show"
+              className="px-6 md:px-10 pb-12 md:pb-16 space-y-8 -mt-4"
+            >
               {/* 顶线 + 标题 */}
-              <div className="space-y-4">
+              <motion.div variants={sheetSection} className="space-y-4">
                 <div className={`h-px w-24 bg-linear-to-r ${project.gradient}`} />
                 <div>
-                  <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">{project.title}</h2>
+                  <h2 className="font-serif text-2xl md:text-3xl font-semibold text-white tracking-[0.02em]">{project.title}</h2>
                   <p className="text-zinc-500 text-sm font-mono mt-1 tracking-wide">{project.subtitle}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -59,33 +70,33 @@ export function ProjectDetailSheet({
                     {project.year}
                   </span>
                 </div>
-              </div>
+              </motion.div>
 
               {/* 项目背景 */}
               {d?.background && (
-                <div className="space-y-3">
+                <motion.div variants={sheetSection} className="space-y-3">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                     <span className="w-4 h-px bg-zinc-700" />
                     项目背景
                   </h3>
                   <p className="text-zinc-300 text-sm leading-[1.9]">{d.background}</p>
-                </div>
+                </motion.div>
               )}
 
               {/* 我的角色 */}
               {d?.role && (
-                <div className="space-y-3">
+                <motion.div variants={sheetSection} className="space-y-3">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                     <span className="w-4 h-px bg-zinc-700" />
                     我的角色
                   </h3>
                   <p className="text-zinc-300 text-sm leading-[1.9]">{d.role}</p>
-                </div>
+                </motion.div>
               )}
 
               {/* 技术亮点 */}
               {d?.highlights && d.highlights.length > 0 && (
-                <div className="space-y-3">
+                <motion.div variants={sheetSection} className="space-y-3">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                     <span className="w-4 h-px bg-zinc-700" />
                     技术亮点
@@ -98,41 +109,41 @@ export function ProjectDetailSheet({
                       </li>
                     ))}
                   </ul>
-                </div>
+                </motion.div>
               )}
 
               {/* 技术栈 */}
-              <div className="space-y-3">
+              <motion.div variants={sheetSection} className="space-y-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                   <span className="w-4 h-px bg-zinc-700" />
                   技术栈
                 </h3>
                 <TagList tags={project.tags} size="md" />
-              </div>
+              </motion.div>
 
               {/* 收获与反思 */}
               {d?.learnings && (
-                <div className="space-y-3">
+                <motion.div variants={sheetSection} className="space-y-3">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                     <span className="w-4 h-px bg-zinc-700" />
                     收获与反思
                   </h3>
                   <p className="text-zinc-300 text-sm leading-[1.9]">{d.learnings}</p>
-                </div>
+                </motion.div>
               )}
 
               {!hasDetail && (
-                <div className="space-y-3">
+                <motion.div variants={sheetSection} className="space-y-3">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                     <span className="w-4 h-px bg-zinc-700" />
                     简介
                   </h3>
                   <p className="text-zinc-300 text-sm leading-[1.9]">{project.description}</p>
-                </div>
+                </motion.div>
               )}
 
               {/* 链接与交互 */}
-              <div className="space-y-3">
+              <motion.div variants={sheetSection} className="space-y-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                   <span className="w-4 h-px bg-zinc-700" />
                   链接与体验
@@ -162,8 +173,8 @@ export function ProjectDetailSheet({
                     </a>
                   ))}
                 </div>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

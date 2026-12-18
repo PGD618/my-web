@@ -1,48 +1,38 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   commitPathname,
-  computeRouteDirection,
-  getRouteRank,
-  peekRouteDirection,
+  getRouteTransitionKind,
+  peekRouteTransition,
   resetRouteHistoryForTest,
 } from './routeDirection'
 
-describe('routeDirection', () => {
+describe('routeTransition', () => {
   beforeEach(() => {
     resetRouteHistoryForTest()
   })
 
-  it('ranks main navigation routes in vertical sidebar order', () => {
-    expect(getRouteRank('/')).toBe(0)
-    expect(getRouteRank('/chat')).toBe(1)
-    expect(getRouteRank('/projects')).toBe(2)
-    expect(getRouteRank('/experience')).toBe(3)
-    expect(getRouteRank('/about')).toBe(4)
-    expect(getRouteRank('/unknown')).toBe(-1)
-  })
-
-  it('computes forward, backward, vault, and initial directions accurately', () => {
-    expect(computeRouteDirection(null, '/')).toBe('initial')
-    expect(computeRouteDirection('/projects', '/projects')).toBe('initial')
-    expect(computeRouteDirection('/', '/projects')).toBe('forward')
-    expect(computeRouteDirection('/chat', '/about')).toBe('forward')
-    expect(computeRouteDirection('/about', '/experience')).toBe('backward')
-    expect(computeRouteDirection('/projects', '/')).toBe('backward')
-    expect(computeRouteDirection('/', '/admin')).toBe('vault')
-    expect(computeRouteDirection('/admin', '/admin/memories')).toBe('vault')
-    expect(computeRouteDirection('/admin/memories', '/chat')).toBe('vault')
+  it('maps each destination route to its signature transition kind', () => {
+    expect(getRouteTransitionKind(null, '/')).toBe('initial')
+    expect(getRouteTransitionKind('/projects', '/projects')).toBe('initial')
+    expect(getRouteTransitionKind('/about', '/')).toBe('curtain')
+    expect(getRouteTransitionKind('/', '/chat')).toBe('ink-bloom')
+    expect(getRouteTransitionKind('/', '/projects')).toBe('blueprint')
+    expect(getRouteTransitionKind('/projects', '/experience')).toBe('unfurl')
+    expect(getRouteTransitionKind('/experience', '/about')).toBe('focus')
+    expect(getRouteTransitionKind('/', '/admin')).toBe('vault')
+    expect(getRouteTransitionKind('/admin', '/admin/memories')).toBe('vault')
   })
 
   it('remains idempotent across StrictMode double-peek before commit', () => {
-    expect(peekRouteDirection('/')).toBe('initial')
-    expect(peekRouteDirection('/')).toBe('initial')
+    expect(peekRouteTransition('/')).toBe('initial')
+    expect(peekRouteTransition('/')).toBe('initial')
     commitPathname('/')
 
-    expect(peekRouteDirection('/projects')).toBe('forward')
-    expect(peekRouteDirection('/projects')).toBe('forward')
-    commitPathname('/projects')
+    expect(peekRouteTransition('/chat')).toBe('ink-bloom')
+    expect(peekRouteTransition('/chat')).toBe('ink-bloom')
+    commitPathname('/chat')
 
-    expect(peekRouteDirection('/chat')).toBe('backward')
-    expect(peekRouteDirection('/chat')).toBe('backward')
+    expect(peekRouteTransition('/projects')).toBe('blueprint')
+    expect(peekRouteTransition('/projects')).toBe('blueprint')
   })
 })

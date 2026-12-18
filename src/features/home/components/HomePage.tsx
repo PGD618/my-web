@@ -2,7 +2,12 @@
 
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
+import {
+  staggerContainer,
+  fadeUpItem,
+  scaleInItem,
+  maskRiseItem,
+} from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { projects } from '@/data/projects'
@@ -17,8 +22,11 @@ import {
 } from 'react-icons/fi'
 import { SiGithub, SiGmail } from 'react-icons/si'
 
-const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.05 })
+const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.1 })
 const itemVariants = fadeUpItem({ offset: 14, duration: 0.55 })
+const cardScaleVariants = scaleInItem({ scale: 0.96, y: 12, duration: 0.52 })
+const headlineLine1 = maskRiseItem({ delay: 0.08, duration: 0.7 })
+const headlineLine2 = maskRiseItem({ delay: 0.2, duration: 0.72 })
 
 const QUICK_PROMPTS = [
   '最近在做什么项目？',
@@ -71,9 +79,23 @@ export default function HomePage() {
                     PGD618 · Full-Stack &amp; AI Systems
                   </div>
 
-                  <h1 className="font-serif text-[clamp(2.2rem,4.1vw,3.5rem)] font-semibold tracking-[0.02em] leading-[1.24] bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
-                    以码作墨，<br />
-                    <span className="text-zinc-500 font-medium">营造一方数字器物</span>
+                  <h1 className="font-serif text-[clamp(2.2rem,4.1vw,3.5rem)] font-semibold tracking-[0.02em] leading-[1.24]">
+                    <span className="block overflow-hidden pb-1">
+                      <motion.span
+                        variants={headlineLine1}
+                        className="block bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent"
+                      >
+                        以码作墨，
+                      </motion.span>
+                    </span>
+                    <span className="block overflow-hidden pb-1">
+                      <motion.span
+                        variants={headlineLine2}
+                        className="block text-zinc-500 font-medium"
+                      >
+                        营造一方数字器物
+                      </motion.span>
+                    </span>
                   </h1>
 
                   <p className="max-w-lg text-[15px] sm:text-base font-light leading-[1.85] tracking-wide text-zinc-400">
@@ -86,10 +108,14 @@ export default function HomePage() {
                   <div className="flex flex-wrap items-center gap-3">
                     <Link
                       href="/chat"
-                      className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-medium tracking-wide text-zinc-950 shadow-[0_0_24px_rgba(255,255,255,0.12)] transition-all hover:bg-zinc-200 active:scale-[0.98]"
+                      className="group/cta relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-white px-5 py-2.5 text-xs font-medium tracking-wide text-zinc-950 shadow-[0_0_24px_rgba(255,255,255,0.12)] transition-all hover:bg-zinc-100 active:scale-[0.98]"
                     >
-                      <FiMessageCircle className="h-3.5 w-3.5" />
-                      与青砚对话
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-linear-to-r from-transparent via-black/[0.08] to-transparent transition-transform duration-700 ease-out group-hover/cta:translate-x-[340%]"
+                      />
+                      <FiMessageCircle className="relative z-10 h-3.5 w-3.5" />
+                      <span className="relative z-10">与青砚对话</span>
                     </Link>
                     <Link
                       href="/projects"
@@ -197,7 +223,7 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {featuredWorks.map(work => (
-              <motion.div key={work.id} variants={itemVariants}>
+              <motion.div key={work.id} variants={cardScaleVariants}>
                 <Link href="/projects" className="group block h-full">
                   <SpotlightCard
                     className="h-full rounded-[28px] border border-white/[0.06] bg-zinc-900/35 backdrop-blur-md transition-all duration-500 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/60"

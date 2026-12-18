@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { FiArrowDown, FiArrowUpRight, FiPlus } from 'react-icons/fi'
 import { EASE_OUT } from '@/shared/motion/motion'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
@@ -179,20 +179,34 @@ export function ChatPage() {
                 QINGYAN · DIGITAL COMPANION
               </p>
 
-              <h2 className="mt-3 font-serif bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-2xl sm:text-[28px] font-semibold tracking-[0.02em] text-transparent">
-                {PERSONA.greeting}
+              <h2 className="mt-3 overflow-hidden pb-1">
+                <motion.span
+                  initial={{ y: '105%', opacity: 0.01 }}
+                  animate={{ y: '0%', opacity: 1 }}
+                  transition={{ duration: 0.65, delay: 0.14, ease: EASE_OUT }}
+                  className="block font-serif bg-linear-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-2xl sm:text-[28px] font-semibold tracking-[0.02em] text-transparent"
+                >
+                  {PERSONA.greeting}
+                </motion.span>
               </h2>
 
               <p className="mt-2.5 max-w-md text-sm font-light leading-relaxed text-zinc-400">
                 {PERSONA.greetingSub}
               </p>
 
-              {/* 2×2 精致聚光提问卡 */}
+              {/* 2×2 精致聚光提问卡：随墨晕展开依次轻落 */}
               <div className="mt-10 grid w-full max-w-xl grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-                {PROMPT_SUGGESTIONS.map(item => (
-                  <button
+                {PROMPT_SUGGESTIONS.map((item, idx) => (
+                  <motion.button
                     key={item.prompt}
                     type="button"
+                    initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    transition={{
+                      duration: 0.48,
+                      delay: 0.18 + idx * 0.055,
+                      ease: EASE_OUT,
+                    }}
                     onClick={() => submit(item.prompt)}
                     className="group text-left focus:outline-none"
                   >
@@ -210,7 +224,7 @@ export function ChatPage() {
                         {item.prompt}
                       </p>
                     </SpotlightCard>
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </motion.div>
@@ -239,19 +253,27 @@ export function ChatPage() {
       </div>
 
       {/* 向上翻阅历史时浮现的轻量回底按钮 */}
-      {showScrollBottom && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-28 z-30 flex justify-center">
-          <button
-            type="button"
-            onClick={scrollToBottom}
-            aria-label="回到底部"
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-300 shadow-xl backdrop-blur-md transition-all hover:border-white/25 hover:text-white"
+      <AnimatePresence>
+        {showScrollBottom && (
+          <motion.div
+            initial={{ opacity: 0, y: 10, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.94 }}
+            transition={{ duration: 0.22, ease: EASE_OUT }}
+            className="pointer-events-none absolute inset-x-0 bottom-28 z-30 flex justify-center"
           >
-            <FiArrowDown className="h-3.5 w-3.5" />
-            <span>回到底部</span>
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={scrollToBottom}
+              aria-label="回到底部"
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-300 shadow-xl backdrop-blur-md transition-all hover:border-white/25 hover:text-white"
+            >
+              <FiArrowDown className="h-3.5 w-3.5" />
+              <span>回到底部</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ═══ 底部浮动输入栏 ═══ */}
       <ChatInput

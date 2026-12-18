@@ -1,56 +1,46 @@
-export type RouteDirection = 'initial' | 'forward' | 'backward' | 'vault'
+export type RouteTransitionKind =
+  | 'initial'
+  | 'curtain'    // /          画卷启幕：双开墨幕自中央分开
+  | 'ink-bloom'  // /chat      宣纸滴墨：圆形光圈自中心晕开
+  | 'blueprint'  // /projects  架构扫描：自左向右水平显影与纵光线
+  | 'unfurl'     // /experience 长卷徐展：自上而下垂直展开
+  | 'focus'      // /about     柔焦入室：镜头微缩定焦与四角取景框
+  | 'vault'      // /admin*    静室双闸：中央水平线上下启合
 
-/**
- * 与左侧导航栏纵向空间顺序严格一致：
- * 向下切页（如 Home → Projects → About）为 forward，向上回切为 backward，
- * 进出私人工作台 /admin 为 vault（静谧深焦切换）。
- */
-const ROUTE_ORDER: readonly string[] = [
-  '/',
-  '/chat',
-  '/projects',
-  '/experience',
-  '/about',
-]
-
-export function getRouteRank(pathname: string): number {
-  if (pathname === '/') return 0
-  const idx = ROUTE_ORDER.findIndex(
-    route => route !== '/' && (pathname === route || pathname.startsWith(`${route}/`))
-  )
-  return idx
-}
-
-export function isAdminRoute(pathname: string): boolean {
-  return pathname === '/admin' || pathname.startsWith('/admin/')
-}
-
-export function computeRouteDirection(
+export function getRouteTransitionKind(
   previousPathname: string | null,
   nextPathname: string
-): RouteDirection {
+): RouteTransitionKind {
   if (!previousPathname || previousPathname === nextPathname) {
     return 'initial'
   }
 
-  if (isAdminRoute(previousPathname) || isAdminRoute(nextPathname)) {
+  if (nextPathname === '/admin' || nextPathname.startsWith('/admin/')) {
     return 'vault'
   }
-
-  const prevRank = getRouteRank(previousPathname)
-  const nextRank = getRouteRank(nextPathname)
-
-  if (prevRank === -1 || nextRank === -1 || prevRank === nextRank) {
-    return 'initial'
+  if (nextPathname === '/') {
+    return 'curtain'
+  }
+  if (nextPathname === '/chat' || nextPathname.startsWith('/chat/')) {
+    return 'ink-bloom'
+  }
+  if (nextPathname === '/projects' || nextPathname.startsWith('/projects/')) {
+    return 'blueprint'
+  }
+  if (nextPathname === '/experience' || nextPathname.startsWith('/experience/')) {
+    return 'unfurl'
+  }
+  if (nextPathname === '/about' || nextPathname.startsWith('/about/')) {
+    return 'focus'
   }
 
-  return nextRank > prevRank ? 'forward' : 'backward'
+  return 'curtain'
 }
 
 let lastCommittedPathname: string | null = null
 
-export function peekRouteDirection(nextPathname: string): RouteDirection {
-  return computeRouteDirection(lastCommittedPathname, nextPathname)
+export function peekRouteTransition(nextPathname: string): RouteTransitionKind {
+  return getRouteTransitionKind(lastCommittedPathname, nextPathname)
 }
 
 export function commitPathname(pathname: string): void {

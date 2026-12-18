@@ -12,7 +12,8 @@ interface SpotlightCardProps extends HTMLAttributes<HTMLDivElement> {
 
 /**
  * 极简工作室风卡片容器：
- * 通过 CSS 变量更新光标位置，不触发 React 重渲染；hover 时呈现极克制的微光质感。
+ * 通过 CSS 变量更新光标位置，不触发 React 重渲染；
+ * hover 时呈现克制的表面聚光 + 1px 边框微光追踪，质感细腻且不喧哗。
  */
 export function SpotlightCard({
   children,
@@ -44,11 +45,24 @@ export function SpotlightCard({
       {topHairline && (
         <div className="pointer-events-none absolute inset-x-8 top-0 z-10 h-px bg-linear-to-r from-transparent via-white/15 to-transparent" />
       )}
+      {/* 表面微光 */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-500 group-hover/spot:opacity-100"
         style={{
           background: `radial-gradient(360px circle at var(--spotlight-x, 50%) var(--spotlight-y, 0%), ${glowColor}, transparent 70%)`,
+        }}
+      />
+      {/* 1px 光标追踪边框高光，自动继承外层圆角 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] p-px opacity-0 transition-opacity duration-500 group-hover/spot:opacity-100"
+        style={{
+          background:
+            'radial-gradient(240px circle at var(--spotlight-x, 50%) var(--spotlight-y, 0%), rgba(255, 255, 255, 0.24), transparent 70%)',
+          WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+          WebkitMaskComposite: 'xor',
+          maskComposite: 'exclude',
         }}
       />
       <div className="relative z-10 h-full">{children}</div>
