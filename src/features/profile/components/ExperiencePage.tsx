@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
+import { EASE_OUT, staggerContainer, fadeUpItem } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { FiCalendar, FiArrowRight, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
 import { experiences, typeConfig } from '@/data/experiences'
 
-const containerVariants = staggerContainer({ stagger: 0.08, delay: 0.12 })
-const itemVariants = fadeUpItem({ offset: 20, duration: 0.55 })
+const containerVariants = staggerContainer({ stagger: 0.075, delay: 0.05 })
+const itemVariants = fadeUpItem({ offset: 14, duration: 0.52 })
 
 export default function ExperiencePage() {
   const workCount = experiences.filter(e => e.type === 'work').length
@@ -57,11 +57,14 @@ export default function ExperiencePage() {
         </motion.section>
 
         {/* ═══ Timeline ═══ */}
-        <motion.section variants={itemVariants} className="relative">
-          {/* 渐隐竖线 */}
-          <div
+        <section className="relative">
+          {/* 渐隐竖线：入场时自上而下缓缓落墨 */}
+          <motion.div
             aria-hidden="true"
-            className="absolute left-[13px] md:left-[17px] top-3 bottom-3 w-px bg-linear-to-b from-white/20 via-white/10 to-transparent"
+            initial={{ scaleY: 0, opacity: 0.35 }}
+            animate={{ scaleY: 1, opacity: 1 }}
+            transition={{ duration: 0.85, delay: 0.08, ease: EASE_OUT }}
+            className="absolute left-[13px] md:left-[17px] top-3 bottom-3 w-px origin-top bg-linear-to-b from-white/20 via-white/10 to-transparent"
           />
 
           <div className="space-y-6">
@@ -69,7 +72,11 @@ export default function ExperiencePage() {
               const cfg = typeConfig[exp.type]
               const Icon = exp.icon
               return (
-                <div key={exp.id} className="relative pl-10 md:pl-12">
+                <motion.div
+                  key={exp.id}
+                  variants={itemVariants}
+                  className="relative pl-10 md:pl-12"
+                >
                   {/* 时间线节点 */}
                   <div
                     aria-hidden="true"
@@ -171,11 +178,11 @@ export default function ExperiencePage() {
                       </div>
                     </div>
                   </SpotlightCard>
-                </div>
+                </motion.div>
               )
             })}
           </div>
-        </motion.section>
+        </section>
 
         {/* ═══ 底部串联与页脚 ═══ */}
         <motion.div

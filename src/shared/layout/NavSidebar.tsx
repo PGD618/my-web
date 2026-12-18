@@ -3,8 +3,10 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { LayoutGroup, motion } from 'framer-motion'
 import { FiHome, FiLayers, FiUser, FiClock, FiMessageSquare } from 'react-icons/fi'
 import type { IconType } from 'react-icons'
+import { SPRING_SNAPPY } from '@/shared/motion/motion'
 
 const EASTER_EGG_CLICKS = 5
 const EASTER_EGG_WINDOW_MS = 1500
@@ -36,19 +38,29 @@ function NavIcon({
       aria-label={label}
       onMouseEnter={() => setShow(true)}
       onMouseLeave={() => setShow(false)}
-      className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-300 ${
+      className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-300 ${
         active
-          ? 'bg-white/[0.07] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+          ? 'text-white'
           : 'text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200'
       }`}
     >
       {active && (
-        <span
+        <motion.span
+          layoutId="desktop-nav-pill"
+          transition={SPRING_SNAPPY}
+          aria-hidden="true"
+          className="absolute inset-0 rounded-xl bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+        />
+      )}
+      {active && (
+        <motion.span
+          layoutId="desktop-nav-indicator"
+          transition={SPRING_SNAPPY}
           aria-hidden="true"
           className="absolute -left-[13px] top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
         />
       )}
-      <Icon size="1.25rem" />
+      <Icon className="relative z-10" size="1.25rem" />
       <div
         className={`
           absolute left-full ml-3.5 px-3 py-1.5 rounded-lg
@@ -79,10 +91,18 @@ function MobileNavItem({
   return (
     <Link
       href={href}
-      className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 transition-colors ${
+      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 transition-colors ${
         active ? 'text-white' : 'text-zinc-500 active:text-zinc-300'
       }`}
     >
+      {active && (
+        <motion.span
+          layoutId="mobile-nav-indicator"
+          transition={SPRING_SNAPPY}
+          aria-hidden="true"
+          className="absolute top-0 left-1/2 h-[1.5px] w-5 -translate-x-1/2 rounded-full bg-white/85"
+        />
+      )}
       <Icon size={18} />
       <span className="text-[9px] font-medium tracking-wide">{label}</span>
     </Link>
@@ -196,40 +216,44 @@ export function NavSidebar() {
   return (
     <>
       {/* Desktop: left sidebar */}
-      <nav className="hidden md:flex w-[68px] h-full border-r border-white/[0.06] bg-black/30 backdrop-blur-md flex-col items-center py-7 z-50 shrink-0">
-        <LogoEasterEgg isOwner={isOwner} />
-        <div className="flex-1 flex flex-col items-center gap-4">
-          {navItems.slice(0, 4).map(item => (
-            <NavIcon key={item.href} {...item} active={isActive(item.href)} />
-          ))}
-        </div>
-        <div className="flex flex-col items-center gap-3 pb-2">
-          <NavIcon {...navItems[4]} active={isActive(navItems[4].href)} />
-          {isOwner && <OwnerWorkspaceDot active={isAdminActive} />}
-        </div>
-      </nav>
+      <LayoutGroup id="desktop-nav">
+        <nav className="hidden md:flex w-[68px] h-full border-r border-white/[0.06] bg-black/30 backdrop-blur-md flex-col items-center py-7 z-50 shrink-0">
+          <LogoEasterEgg isOwner={isOwner} />
+          <div className="flex-1 flex flex-col items-center gap-4">
+            {navItems.slice(0, 4).map(item => (
+              <NavIcon key={item.href} {...item} active={isActive(item.href)} />
+            ))}
+          </div>
+          <div className="flex flex-col items-center gap-3 pb-2">
+            <NavIcon {...navItems[4]} active={isActive(navItems[4].href)} />
+            {isOwner && <OwnerWorkspaceDot active={isAdminActive} />}
+          </div>
+        </nav>
+      </LayoutGroup>
 
       {/* Mobile: bottom navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-zinc-950/95 border-t border-white/[0.06] backdrop-blur-lg px-2 pb-[env(safe-area-inset-bottom)]">
-        {navItems.map(item => (
-          <MobileNavItem key={item.href} {...item} active={isActive(item.href)} />
-        ))}
-        {isOwner && (
-          <Link
-            href="/admin"
-            aria-label="Private Workspace"
-            className="flex h-10 w-8 items-center justify-center"
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isAdminActive
-                  ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.95)]'
-                  : 'bg-emerald-400/75 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
-              }`}
-            />
-          </Link>
-        )}
-      </nav>
+      <LayoutGroup id="mobile-nav">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-zinc-950/95 border-t border-white/[0.06] backdrop-blur-lg px-2 pb-[env(safe-area-inset-bottom)]">
+          {navItems.map(item => (
+            <MobileNavItem key={item.href} {...item} active={isActive(item.href)} />
+          ))}
+          {isOwner && (
+            <Link
+              href="/admin"
+              aria-label="Private Workspace"
+              className="flex h-10 w-8 items-center justify-center"
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isAdminActive
+                    ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.95)]'
+                    : 'bg-emerald-400/75 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                }`}
+              />
+            </Link>
+          )}
+        </nav>
+      </LayoutGroup>
     </>
   )
 }

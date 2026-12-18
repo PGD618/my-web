@@ -20,8 +20,8 @@ import {
 } from 'react-icons/fi'
 import { tags, stats, hobbies, personality, goals, contacts } from '@/data/profile'
 
-const containerVariants = staggerContainer({ stagger: 0.07, delay: 0.12 })
-const itemVariants = fadeUpItem({ offset: 18, duration: 0.55 })
+const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.05 })
+const itemVariants = fadeUpItem({ offset: 14, duration: 0.52 })
 
 export default function AboutPage() {
   const [copiedValue, setCopiedValue] = useState<string | null>(null)

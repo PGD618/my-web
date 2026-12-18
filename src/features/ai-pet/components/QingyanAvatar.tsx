@@ -1,4 +1,7 @@
+'use client'
+
 import Image from 'next/image'
+import { motion } from 'framer-motion'
 import { AVATAR_SRC, PERSONA } from './persona'
 
 interface QingyanAvatarProps {
@@ -8,21 +11,27 @@ interface QingyanAvatarProps {
 
 /**
  * 青砚完整立绘展示：保留完整全身形象不做裁切。
- * - lg：欢迎页中央陈列，配极克制的落地投影与微光地平线，呈现精致手办/展台质感；
+ * - lg：欢迎页中央陈列，配极克制的落地投影、微光地平线与极缓呼吸微动，静谧有生命感；
  * - sm/md：顶栏与消息流内的极简深色圆角徽章。
  */
 export function QingyanAvatar({ size = 'sm', active = false }: QingyanAvatarProps) {
   if (size === 'lg') {
     return (
       <div className="relative flex flex-col items-center justify-center">
-        {/* 背后极轻柔的冷白微光，不喧宾夺主 */}
-        <div
+        {/* 背后极轻柔的冷白微光，随呼吸缓缓明暗 */}
+        <motion.div
           aria-hidden="true"
+          animate={{ opacity: [0.6, 1, 0.6], scale: [0.96, 1.04, 0.96] }}
+          transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
           className="pointer-events-none absolute top-1/2 left-1/2 h-32 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.05] blur-2xl"
         />
 
-        {/* 完整全身立绘 */}
-        <div className="relative z-10 h-40 w-32">
+        {/* 完整全身立绘：3px 极轻呼吸微动，遵循 MotionConfig reducedMotion */}
+        <motion.div
+          animate={{ y: [0, -3, 0] }}
+          transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
+          className="relative z-10 h-40 w-32"
+        >
           <Image
             src={AVATAR_SRC}
             alt={PERSONA.name}
@@ -32,11 +41,13 @@ export function QingyanAvatar({ size = 'sm', active = false }: QingyanAvatarProp
             priority
             unoptimized
           />
-        </div>
+        </motion.div>
 
-        {/* 极简落地阴影与 1px 细地平线，让立绘「站稳」而非悬浮在空白里 */}
-        <div
+        {/* 极简落地阴影与 1px 细地平线，随立绘微呼吸轻微收缩 */}
+        <motion.div
           aria-hidden="true"
+          animate={{ scaleX: [1, 0.92, 1], opacity: [0.85, 0.68, 0.85] }}
+          transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }}
           className="pointer-events-none -mt-2 h-2 w-16 rounded-full bg-black/80 blur-[5px]"
         />
         <div

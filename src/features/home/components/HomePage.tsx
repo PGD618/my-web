@@ -17,8 +17,8 @@ import {
 } from 'react-icons/fi'
 import { SiGithub, SiGmail } from 'react-icons/si'
 
-const containerVariants = staggerContainer({ stagger: 0.08, delay: 0.12 })
-const itemVariants = fadeUpItem({ offset: 18, duration: 0.65 })
+const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.05 })
+const itemVariants = fadeUpItem({ offset: 14, duration: 0.55 })
 
 const QUICK_PROMPTS = [
   '最近在做什么项目？',

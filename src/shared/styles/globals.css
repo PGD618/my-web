@@ -64,6 +64,32 @@ a, button, [role="button"], nav, aside, label, svg {
   background-size: 24px 24px;
 }
 
+/* --- 环境微光极缓呼吸漂移（GPU 合成，自动遵循减少动效） --- */
+@keyframes ambient-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(20px, 14px, 0) scale(1.06); }
+}
+
+@keyframes ambient-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-18px, -14px, 0) scale(1.05); }
+}
+
+.ambient-drift-a {
+  animation: ambient-drift-a 20s ease-in-out infinite;
+}
+
+.ambient-drift-b {
+  animation: ambient-drift-b 26s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-drift-a,
+  .ambient-drift-b {
+    animation: none;
+  }
+}
+
 /* --- Sheet 面板动画 --- */
 
 @keyframes fade-in {

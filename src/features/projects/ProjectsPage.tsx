@@ -1,16 +1,16 @@
 ﻿'use client'
 
 import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { staggerContainer, fadeUpItem } from '@/shared/motion/motion'
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
+import { EASE_OUT, SPRING_SNAPPY, staggerContainer, fadeUpItem } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { FiLayers } from 'react-icons/fi'
 import { projects, type Project } from '@/data/projects'
 import { ProjectCard } from '@/features/projects/components/ProjectCard'
 import { ProjectDetailSheet } from '@/features/projects/components/ProjectDetailSheet'
 
-const containerVariants = staggerContainer({ stagger: 0.07, delay: 0.12 })
-const itemVariants = fadeUpItem({ offset: 20, duration: 0.55 })
+const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.05 })
+const itemVariants = fadeUpItem({ offset: 14, duration: 0.5 })
 
 type FilterKey = 'all' | 'modules' | 'internship' | 'product'
 
@@ -78,75 +78,93 @@ export default function ProjectsPage() {
               </p>
             </div>
 
-            {/* 极简分类过滤胶囊 */}
-            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/[0.07] bg-zinc-900/50 p-1.5 backdrop-blur-md self-start md:self-auto">
-              {FILTERS.map(item => {
-                const count = projects.filter(item.match).length
-                const active = filter === item.key
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setFilter(item.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs transition-all ${
-                      active
-                        ? 'bg-white text-zinc-950 font-medium shadow-sm'
-                        : 'text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    <span
-                      className={`text-[10px] font-mono tabular-nums ${
-                        active ? 'text-zinc-600' : 'text-zinc-600'
+            {/* 极简分类过滤胶囊：共享元素平滑滑块 */}
+            <LayoutGroup id="projects-filter">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.07] bg-zinc-900/50 p-1.5 backdrop-blur-md self-start md:self-auto">
+                {FILTERS.map(item => {
+                  const count = projects.filter(item.match).length
+                  const active = filter === item.key
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setFilter(item.key)}
+                      className={`relative inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs transition-colors ${
+                        active ? 'text-zinc-950 font-medium' : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      {count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                      {active && (
+                        <motion.span
+                          layoutId="projects-filter-pill"
+                          transition={SPRING_SNAPPY}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-xl bg-white shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                      <span className="relative z-10 text-[10px] font-mono tabular-nums text-zinc-600">
+                        {count}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </LayoutGroup>
           </div>
         </motion.section>
 
-        {/* ═══ Flagship 主打作品 ═══ */}
-        {featuredItems.length > 0 && (
-          <motion.section variants={itemVariants} className="space-y-5">
-            {featuredItems.map(p => (
-              <ProjectCard
-                key={p.id}
-                project={p}
-                variant="featured"
-                onClick={() => handleCardClick(p)}
-              />
-            ))}
-          </motion.section>
-        )}
+        {/* ═══ 作品与模块列表：切换分类时柔和落位 ═══ */}
+        <motion.div variants={itemVariants}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={filter}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.24, ease: EASE_OUT }}
+              className="space-y-12"
+            >
+              {/* Flagship 主打作品 */}
+              {featuredItems.length > 0 && (
+                <section className="space-y-5">
+                  {featuredItems.map(p => (
+                    <ProjectCard
+                      key={p.id}
+                      project={p}
+                      variant="featured"
+                      onClick={() => handleCardClick(p)}
+                    />
+                  ))}
+                </section>
+              )}
 
-        {/* ═══ 模块与作品网格 ═══ */}
-        {gridItems.length > 0 && (
-          <motion.section variants={itemVariants} className="space-y-5">
-            {featuredItems.length > 0 && (
-              <div className="flex items-center gap-4 pt-2">
-                <span className="text-[10px] font-mono uppercase tracking-[0.28em] text-zinc-600">
-                  More Works &amp; Open Source
-                </span>
-                <div className="h-px flex-1 bg-white/[0.06]" />
-              </div>
-            )}
+              {/* 模块与作品网格 */}
+              {gridItems.length > 0 && (
+                <section className="space-y-5">
+                  {featuredItems.length > 0 && (
+                    <div className="flex items-center gap-4 pt-2">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.28em] text-zinc-600">
+                        More Works &amp; Open Source
+                      </span>
+                      <div className="h-px flex-1 bg-white/[0.06]" />
+                    </div>
+                  )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {gridItems.map(p => (
-                <ProjectCard
-                  key={p.id}
-                  project={p}
-                  variant="grid"
-                  onClick={() => handleCardClick(p)}
-                />
-              ))}
-            </div>
-          </motion.section>
-        )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {gridItems.map(p => (
+                      <ProjectCard
+                        key={p.id}
+                        project={p}
+                        variant="grid"
+                        onClick={() => handleCardClick(p)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
 
         {/* ═══ 未来独立模块扩展槽提示 ═══ */}
         <motion.div variants={itemVariants} className="text-center pt-4">

@@ -29,8 +29,8 @@ export function PageGlow({ variant }: { variant: keyof typeof GLOWS }) {
   const [first, second] = GLOWS[variant]
   return (
     <>
-      <div className={first} />
-      <div className={second} />
+      <div aria-hidden="true" className={`${first} ambient-drift-a`} />
+      <div aria-hidden="true" className={`${second} ambient-drift-b`} />
     </>
   )
 }
