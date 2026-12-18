@@ -76,12 +76,19 @@ export function useChatStream() {
 
   // 客户端挂载后从 sessionStorage 恢复当前标签页会话（避免 SSR 水合不一致）
   useEffect(() => {
-    const restored = loadStoredMessages()
-    if (restored.length > 0) {
-      messagesRef.current = restored
-      setMessages(restored)
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      const restored = loadStoredMessages()
+      if (restored.length > 0) {
+        messagesRef.current = restored
+        setMessages(restored)
+      }
+      setHydrated(true)
+    })
+    return () => {
+      cancelled = true
     }
-    setHydrated(true)
   }, [])
 
   const stopDrainLoop = useCallback(() => {

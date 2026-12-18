@@ -27,7 +27,9 @@ async function resolveRole(token: string | undefined): Promise<'owner' | 'guest'
   }
 
   try {
-    const { payload } = await jwtVerify(token, getSecretKey())
+    const { payload } = await jwtVerify(token, getSecretKey(), {
+      algorithms: ['HS256'],
+    })
     return payload.role === 'owner' ? 'owner' : 'guest'
   } catch {
     return 'guest'

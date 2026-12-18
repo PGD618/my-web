@@ -42,9 +42,11 @@ describe('parseInlineTokens & isSafeUrl', () => {
     ])
   })
 
-  it('拒绝 javascript: 等不安全链接协议，降级为纯文本', () => {
+  it('拒绝 javascript: 等不安全链接协议与反斜杠开放跳转，降级为纯文本', () => {
     expect(isSafeUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafeUrl('data:text/html,<script>alert(1)</script>')).toBe(false)
     expect(isSafeUrl('//evil.example')).toBe(false)
+    expect(isSafeUrl('/\\evil.example')).toBe(false)
     expect(isSafeUrl('/projects')).toBe(true)
     expect(parseInlineTokens('[点我](javascript:alert(1))')).toEqual([
       { type: 'text', text: '点我' },

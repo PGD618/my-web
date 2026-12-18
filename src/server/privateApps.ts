@@ -142,8 +142,14 @@ export async function probePrivateAppStatus(app: PrivateAppRecord): Promise<Priv
 
   if (app.healthPath) {
     const normalizedPath = app.healthPath.startsWith('/') ? app.healthPath : `/${app.healthPath}`
-    if (await pingUrl(`${app.url}${normalizedPath}`)) {
-      return 'online'
+    try {
+      const base = new URL(app.url)
+      const target = new URL(normalizedPath, base)
+      if (target.origin === base.origin && (await pingUrl(target.toString()))) {
+        return 'online'
+      }
+    } catch {
+      // ignore malformed healthPath
     }
   }
 

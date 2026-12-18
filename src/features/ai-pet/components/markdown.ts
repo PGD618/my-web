@@ -22,7 +22,10 @@ export type InlineToken =
 
 export function isSafeUrl(href: string): boolean {
   const trimmed = href.trim()
-  if (trimmed.startsWith('/')) return !trimmed.startsWith('//')
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return false
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.startsWith('/\\') && !trimmed.includes('\\')
+  }
   try {
     const parsed = new URL(trimmed)
     return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:'
@@ -140,8 +143,9 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
   return blocks
 }
 
+// 线性无回溯行内匹配：避免恶意超长括号序列触发 ReDoS
 const INLINE_PATTERN =
-  /(`[^`\n]+`)|(\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\))|(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)/g
+  /(`[^`\n]+`)|(\[([^\]\n]+)\]\(([^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\))|(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)/g
 
 export function parseInlineTokens(text: string): InlineToken[] {
   const tokens: InlineToken[] = []

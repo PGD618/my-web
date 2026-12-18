@@ -1,13 +1,24 @@
 import { NextRequest } from 'next/server'
 import { getRole } from '@/server/auth'
+import { verifySameOrigin } from '@/server/csrf'
+import { consumeChatQuota, getClientKey } from '@/server/rateLimit'
 import { fetchAgent } from '@/server/agentClient'
-import type { ChatRequest } from '@/features/ai-pet/components/types'
+import type { ChatMessage } from '@/features/ai-pet/components/types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const MAX_MESSAGE_LENGTH = 8000
+const MAX_HISTORY_MESSAGES = 100
+const MAX_TOTAL_HISTORY_CHARS = 80_000
+const MAX_TIMESTAMP_LENGTH = 64
+const MAX_BODY_BYTES = 160 * 1024
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
+} as const
 
 const SSE_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
@@ -16,51 +27,112 @@ const SSE_HEADERS = {
   'X-Accel-Buffering': 'no',
 } as const
 
+function jsonError(error: string, status: number, extraHeaders?: Record<string, string>) {
+  return new Response(JSON.stringify({ error }), {
+    status,
+    headers: { ...JSON_HEADERS, ...extraHeaders },
+  })
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const { messages } = (await req.json()) as ChatRequest
-
-    if (!messages || messages.length === 0) {
-      return new Response(
-        JSON.stringify({ error: 'Messages are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      )
+    if (!verifySameOrigin(req)) {
+      return jsonError('Forbidden', 403)
     }
 
-    const lastUserIndex = messages.map(m => m.role).lastIndexOf('user')
-
-    if (lastUserIndex === -1) {
-      return new Response(
-        JSON.stringify({ error: 'No user message found' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      )
+    const contentLengthHeader = req.headers.get('content-length')
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader)
+      if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+        return jsonError('Payload too large', 413)
+      }
     }
 
-    const lastUserMessage = messages[lastUserIndex]
-    const trimmedContent = lastUserMessage.content?.trim() ?? ''
-    if (!trimmedContent) {
-      return new Response(
-        JSON.stringify({ error: 'Message content cannot be empty' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      )
-    }
-    if (trimmedContent.length > MAX_MESSAGE_LENGTH) {
-      return new Response(
-        JSON.stringify({ error: `Message exceeds ${MAX_MESSAGE_LENGTH} characters` }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      )
-    }
-
-    // 最后一条 user 消息单独进 message 字段（检索 query 用它），之前的轮次
-    // 原样转发给 agent 接到 LLM 调用的 messages 里，不再在这一层砍掉。
-    const history = messages.slice(0, lastUserIndex)
     const role = await getRole(req)
+
+    // 访客对话限速（站主本人不受访客限速约束），防止匿名高频刷接口消耗 LLM 额度
+    if (role !== 'owner') {
+      const quota = consumeChatQuota(getClientKey(req))
+      if (!quota.allowed) {
+        return jsonError('请求过于频繁，请稍后再试', 429, {
+          'Retry-After': String(quota.retryAfterSec),
+        })
+      }
+    }
+
+    const rawBody = await req.text()
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+      return jsonError('Payload too large', 413)
+    }
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rawBody)
+    } catch {
+      return jsonError('Invalid JSON payload', 400)
+    }
+
+    const rawMessages =
+      parsed && typeof parsed === 'object' && 'messages' in parsed
+        ? (parsed as { messages?: unknown }).messages
+        : undefined
+
+    if (!Array.isArray(rawMessages) || rawMessages.length === 0) {
+      return jsonError('Messages are required', 400)
+    }
+
+    if (rawMessages.length > MAX_HISTORY_MESSAGES + 1) {
+      return jsonError(`Too many messages (max ${MAX_HISTORY_MESSAGES + 1})`, 400)
+    }
+
+    // 严格校验并清洗每条消息：仅接受 user / assistant，杜绝伪造 system 角色或超长注入载荷
+    const cleanMessages: ChatMessage[] = []
+    let totalChars = 0
+    for (const item of rawMessages) {
+      if (!item || typeof item !== 'object') {
+        return jsonError('Invalid message item', 400)
+      }
+      const msgRole = (item as { role?: unknown }).role
+      const content = (item as { content?: unknown }).content
+      const timestamp = (item as { timestamp?: unknown }).timestamp
+
+      if (msgRole !== 'user' && msgRole !== 'assistant') {
+        return jsonError('Invalid message role', 400)
+      }
+      if (typeof content !== 'string') {
+        return jsonError('Invalid message content', 400)
+      }
+      if (content.length > MAX_MESSAGE_LENGTH) {
+        return jsonError(`Message exceeds ${MAX_MESSAGE_LENGTH} characters`, 400)
+      }
+
+      totalChars += content.length
+      if (totalChars > MAX_TOTAL_HISTORY_CHARS + MAX_MESSAGE_LENGTH) {
+        return jsonError('Conversation history exceeds maximum size', 400)
+      }
+
+      const sanitized: ChatMessage = { role: msgRole, content }
+      if (typeof timestamp === 'string' && timestamp.length > 0 && timestamp.length <= MAX_TIMESTAMP_LENGTH) {
+        sanitized.timestamp = timestamp
+      }
+      cleanMessages.push(sanitized)
+    }
+
+    const lastUserIndex = cleanMessages.map(m => m.role).lastIndexOf('user')
+    if (lastUserIndex === -1) {
+      return jsonError('No user message found', 400)
+    }
+
+    const trimmedContent = cleanMessages[lastUserIndex].content.trim()
+    if (!trimmedContent) {
+      return jsonError('Message content cannot be empty', 400)
+    }
+
+    const history = cleanMessages.slice(0, lastUserIndex)
 
     const encoder = new TextEncoder()
     let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null
 
-    // 立刻返回 SSE ReadableStream 并发送首条 status 事件，确保 Vercel 边缘节点与浏览器
-    // 在 <100ms 内拿到 HTTP 200 响应头，避免在后端 RAG 检索 + 模型思考期间长达十几秒的黑屏卡顿。
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const enqueueEvent = (payload: Record<string, string>) => {
@@ -77,9 +149,7 @@ export async function POST(req: NextRequest) {
           })
 
           if (!agentResponse.ok || !agentResponse.body) {
-            throw new Error(
-              `AI agent request failed: ${agentResponse.status} ${agentResponse.statusText}`
-            )
+            throw new Error(`AI agent request failed: ${agentResponse.status}`)
           }
 
           upstreamReader = agentResponse.body.getReader()
@@ -92,7 +162,6 @@ export async function POST(req: NextRequest) {
           }
           controller.close()
         } catch (error) {
-          // 客户端主动取消（点击停止或切换页面）时静默收尾
           if (req.signal.aborted) {
             try {
               controller.close()
@@ -103,9 +172,7 @@ export async function POST(req: NextRequest) {
           }
           console.error('Chat API stream error:', error)
           try {
-            enqueueEvent({
-              error: error instanceof Error ? error.message : 'Internal server error',
-            })
+            enqueueEvent({ error: '服务暂时不可用，请稍后重试' })
             controller.close()
           } catch {
             // controller already closed
@@ -124,11 +191,6 @@ export async function POST(req: NextRequest) {
     return new Response(stream, { headers: SSE_HEADERS })
   } catch (error) {
     console.error('Chat API error:', error)
-    return new Response(
-      JSON.stringify({
-        error: error instanceof Error ? error.message : 'Internal server error',
-      }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    )
+    return jsonError('服务暂时不可用，请稍后重试', 500)
   }
 }

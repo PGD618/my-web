@@ -1,21 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getRole } from '@/server/auth'
 import { fetchAgent } from '@/server/agentClient'
+import { filterQuerySearch } from '@/features/admin/adminRoutes'
 
 const ADMIN_PROXY_TIMEOUT_MS = 55_000
 
 /**
- * 转发到 agent 的 /admin/* 接口，先在这里（my-web 服务端）校验 owner，不通过直接拒绝，
- * 不转发到 agent——agent 侧的 /admin/* 只校验 X-Service-Token，不重复校验角色，
- * 所以这道门禁必须在这里挡住，不能依赖 agent 侧兜底。
- *
- * agent 返回的真实状态码（204/404/409 等）原样转发给前端，不要都压扁成 500——
- * 前端需要区分"没找到"和"服务器挂了"。只有这边自己出错（环境变量缺失、连不上 agent）才返回 500。
+ * 转发到 agent 的 /admin/* 接口，先在 my-web 服务端校验 owner，不通过直接拒绝，
+ * 不转发到 agent。错误响应仅返回安全提示，不把内部服务地址或环境变量信息泄露给客户端。
  */
 export async function proxyToAgent(
   req: NextRequest,
   path: string,
-  init?: { method?: string; body?: string }
+  init?: {
+    method?: string
+    body?: string
+    allowedQueryParams?: readonly string[]
+  }
 ): Promise<NextResponse> {
   const role = await getRole(req)
   if (role !== 'owner') {
@@ -23,44 +24,52 @@ export async function proxyToAgent(
   }
 
   try {
+    const safeSearch = filterQuerySearch(req.nextUrl.searchParams, init?.allowedQueryParams)
     const agentResponse = await fetchAgent(path, {
       method: init?.method,
       body: init?.body,
-      search: req.nextUrl.search,
-      // admin 接口都是短请求（重建已改为后台任务），超时后明确报错，不让前端无限等
+      search: safeSearch,
       timeoutMs: ADMIN_PROXY_TIMEOUT_MS,
     })
     const { status } = agentResponse
 
-    // 204/205/304 不允许带 body
     if (status === 204 || status === 205 || status === 304) {
-      return new NextResponse(null, { status })
+      return new NextResponse(null, { status, headers: { 'Cache-Control': 'no-store' } })
     }
 
     const contentType = agentResponse.headers.get('content-type') ?? ''
     if (contentType.includes('application/json')) {
       const data = await agentResponse.json()
-      return NextResponse.json(data, { status })
+      return NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
     }
 
-    // 非 JSON（例如反向代理返回的 HTML 错误页）：保留真实状态码，
-    // 出错时包成 JSON 方便前端统一读 error 字段，成功时原样透传文本
-    const text = await agentResponse.text()
+    // 非 JSON（例如反向代理返回的 HTML 错误页）：不原样回显 HTML 细节，避免泄露后端组件信息
     if (!agentResponse.ok) {
-      return NextResponse.json({ error: text.slice(0, 500) || agentResponse.statusText }, { status })
+      return NextResponse.json(
+        { error: '上游服务返回异常响应，请稍后重试' },
+        { status, headers: { 'Cache-Control': 'no-store' } }
+      )
     }
-    return new NextResponse(text, { status, headers: { 'Content-Type': contentType || 'text/plain' } })
+
+    const text = await agentResponse.text()
+    return new NextResponse(text, {
+      status,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    })
   } catch (error) {
     console.error('Admin proxy error:', error)
     if (error instanceof Error && error.name === 'TimeoutError') {
       return NextResponse.json(
         { error: '请求超时，后台可能仍在处理中，请稍后重试' },
-        { status: 504 }
+        { status: 504, headers: { 'Cache-Control': 'no-store' } }
       )
     }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
-      { status: 500 }
+      { error: '后台服务暂时不可用，请稍后重试' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     )
   }
 }

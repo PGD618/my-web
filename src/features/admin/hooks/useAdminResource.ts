@@ -72,8 +72,34 @@ export function useAdminResource<T>(
   }, [url, router])
 
   useEffect(() => {
-    reload()
-  }, [reload])
+    let cancelled = false
+    const { select, options } = configRef.current
+
+    fetchAdminJson(url, router)
+      .then(result => {
+        if (cancelled) return
+        if (result.kind === 'ok') {
+          setData(select(result.json))
+          setError(null)
+        } else if (result.kind === 'http') {
+          setError(options.errorMessage?.(result.status) ?? `加载失败（${result.status}）`)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError(options.networkErrorMessage ?? '加载失败')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [url, router])
 
   return { data, setData, loading, error, setError, reload }
 }
