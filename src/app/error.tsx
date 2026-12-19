@@ -1,6 +1,12 @@
 'use client'
 
-import { StatusPage, STATUS_PRIMARY_BUTTON } from '@/shared/ui/StatusPage'
+import Link from 'next/link'
+import { FiHome, FiRefreshCw } from 'react-icons/fi'
+import {
+  StatusPage,
+  STATUS_PRIMARY_BUTTON,
+  STATUS_SECONDARY_BUTTON,
+} from '@/shared/ui/StatusPage'
 
 export default function Error({
   error,
@@ -11,15 +17,28 @@ export default function Error({
 }) {
   return (
     <StatusPage
-      badge="System_Error"
+      badge="500 · Runtime Error"
       badgeTone="danger"
-      heading="出错了"
-      description="页面渲染时发生了错误，请尝试重新加载。"
+      code="500"
+      heading="页面运行遇阻"
+      description="渲染当前视图时发生了意外中断，可以尝试重新加载，或先返回首页。"
       digest={error.digest}
       actions={
-        <button onClick={reset} className={STATUS_PRIMARY_BUTTON}>
-          重新加载
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" onClick={reset} className={STATUS_PRIMARY_BUTTON}>
+            <FiRefreshCw className="h-3.5 w-3.5" />
+            重新加载
+          </button>
+          <Link href="/" className={STATUS_SECONDARY_BUTTON}>
+            <FiHome className="h-3.5 w-3.5" />
+            返回首页
+          </Link>
+        </div>
+      }
+      footer={
+        <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-zinc-600">
+          PGD Studio · Recovery Mode
+        </span>
       }
     />
   )

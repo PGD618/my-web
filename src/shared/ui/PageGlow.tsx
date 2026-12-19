@@ -4,8 +4,8 @@
 const GLOWS = {
   // 后台各页、登录页
   admin: [
-    'pointer-events-none absolute -top-[10%] -left-[10%] h-[40%] w-[40%] rounded-full bg-blue-500/10 blur-[120px]',
-    'pointer-events-none absolute -bottom-[10%] -right-[10%] h-[40%] w-[40%] rounded-full bg-purple-500/10 blur-[120px]',
+    'pointer-events-none fixed -top-[10%] -left-[10%] h-[40%] w-[40%] rounded-full bg-blue-500/10 blur-[120px] z-0',
+    'pointer-events-none fixed -bottom-[10%] -right-[10%] h-[40%] w-[40%] rounded-full bg-purple-500/10 blur-[120px] z-0',
   ],
   home: [
     'pointer-events-none absolute -top-[10%] -left-[10%] h-[40%] w-[40%] rounded-full bg-blue-500/10 blur-[120px] z-0',
@@ -22,6 +22,14 @@ const GLOWS = {
   projects: [
     'pointer-events-none fixed -top-[15%] -right-[10%] h-[45%] w-[45%] rounded-full bg-indigo-500/5 blur-[150px] z-0',
     'pointer-events-none fixed -bottom-[15%] -left-[10%] h-[45%] w-[45%] rounded-full bg-amber-500/5 blur-[150px] z-0',
+  ],
+  status: [
+    'pointer-events-none fixed -top-[12%] -left-[10%] h-[42%] w-[42%] rounded-full bg-blue-500/[0.07] blur-[140px] z-0',
+    'pointer-events-none fixed -bottom-[12%] -right-[10%] h-[42%] w-[42%] rounded-full bg-purple-500/[0.07] blur-[140px] z-0',
+  ],
+  danger: [
+    'pointer-events-none fixed -top-[12%] -left-[10%] h-[42%] w-[42%] rounded-full bg-red-500/[0.08] blur-[140px] z-0',
+    'pointer-events-none fixed -bottom-[12%] -right-[10%] h-[42%] w-[42%] rounded-full bg-zinc-500/[0.06] blur-[140px] z-0',
   ],
 } as const
 
