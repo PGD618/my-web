@@ -1,5 +1,6 @@
 ﻿'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import {
@@ -10,7 +11,7 @@ import {
 } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
-import { projects } from '@/data/projects'
+import { projects, type ProjectReleaseInfo } from '@/data/projects'
 import { ProjectBadge, ProjectStatusDot } from '@/features/projects/components/ProjectBadge'
 import {
   FiArrowRight,
@@ -52,6 +53,24 @@ const secondaryNav = [
 
 export default function HomePage() {
   const featuredWorks = projects.filter(p => p.homeFeatured).slice(0, 3)
+  const [releases, setReleases] = useState<Record<string, ProjectReleaseInfo>>({})
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/projects/releases')
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: { releases?: Record<string, ProjectReleaseInfo> } | null) => {
+        if (!cancelled && data?.releases) {
+          setReleases(data.releases)
+        }
+      })
+      .catch(() => {
+        // 静态兜底已覆盖
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <div className="relative h-full overflow-y-auto overflow-x-hidden bg-zinc-950 px-6 md:px-[5vw] py-[7vh] custom-scrollbar">
@@ -222,7 +241,9 @@ export default function HomePage() {
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {featuredWorks.map(work => (
+            {featuredWorks.map(work => {
+              const liveRelease = releases[work.id] ?? work.fallbackRelease
+              return (
               <motion.div key={work.id} variants={cardScaleVariants}>
                 <Link href={`/projects?id=${encodeURIComponent(work.id)}`} className="group block h-full">
                   <SpotlightCard
@@ -241,16 +262,16 @@ export default function HomePage() {
                             <h3 className="text-base font-semibold tracking-tight text-white transition-colors group-hover:text-zinc-100">
                               {work.title}
                             </h3>
-                            {work.fallbackRelease && (
+                            {liveRelease && (
                               <span className="rounded-full border border-amber-400/20 bg-amber-500/[0.08] px-2 py-0.5 font-mono text-[9px] text-amber-300/90">
-                                {work.fallbackRelease.tagName}
+                                {liveRelease.tagName}
                               </span>
                             )}
                           </div>
                           <p className="mt-1 text-[11px] font-mono text-zinc-500">{work.subtitle}</p>
                         </div>
                         <p className="line-clamp-2 text-xs font-light leading-relaxed text-zinc-400">
-                          {work.description}
+                          {liveRelease?.summary || work.description}
                         </p>
                       </div>
 
@@ -271,7 +292,8 @@ export default function HomePage() {
                   </SpotlightCard>
                 </Link>
               </motion.div>
-            ))}
+              )
+            })}
           </div>
         </section>
 

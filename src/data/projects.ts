@@ -24,6 +24,7 @@ export interface ProjectReleaseAsset {
   url: string
   size: number
   platform: 'Windows' | 'macOS' | 'Linux' | 'Other'
+  label?: string
 }
 
 export interface ProjectReleaseInfo {
@@ -31,6 +32,8 @@ export interface ProjectReleaseInfo {
   name: string
   publishedAt?: string
   summary: string
+  /** 从 GitHub Release 正文自动提取的本次更新要点，随发版自动同步 */
+  highlights?: string[]
   htmlUrl: string
   assets: ProjectReleaseAsset[]
   source: 'release' | 'tag' | 'fallback'
@@ -121,7 +124,7 @@ export const projects: Project[] = [
     title: '金丝楠音乐',
     subtitle: '开源本地无损音乐播放器 · Tauri v2 + Rust',
     description:
-      '融合「金丝楠木」温润黑金木韵美学与轻量原生性能的跨平台本地无损音乐播放器。已重启积极维护并演进至 v0.2.2：支持多目录递归扫描、本地 HTTP/1.1 Range 流媒体播放、SHA-256 封面缓存、酷狗式逐字金丝扫色双语歌词、Wayland 全局快捷键与三端自动打包。',
+      '融合「金丝楠木」温润美学与轻量原生性能的跨平台本地无损音乐播放器，基于 Tauri v2 + Rust + React 持续迭代。聚焦纯粹的本地无损曲库、沉浸逐字歌词与跨平台桌面体验，版本与更新内容自动同步 GitHub Release。',
     category: 'opensource',
     status: 'live',
     maintenance: 'active',
@@ -129,11 +132,16 @@ export const projects: Project[] = [
     homeFeatured: true,
     githubRepo: 'PGD618/Golden-Nanmu-Wood-Music',
     fallbackRelease: {
-      tagName: 'v0.2.2',
-      name: '金丝楠音乐 v0.2.2',
-      publishedAt: '2026-12-18',
-      summary:
-        '适配 Linux Wayland 全局快捷键、新增酷狗式逐字金丝扫色歌词并默认隐藏歌词时间戳；引入本地 HTTP/1.1 Range 流媒体服务与 Windows / Linux / macOS 三端自动化打包。',
+      tagName: 'v0.3.0',
+      name: '金丝楠音乐 v0.3.0',
+      publishedAt: '2026-12-19',
+      summary: '深浅双主题一键切换 · 独立设置与关于页 · 真实无损音频规格解析与 Hi-Res 详情卡 · 柔和音频淡入淡出',
+      highlights: [
+        '深浅双主题一键切换（「深檀黑金」↔「宣纸暖木」），Linux Wayland 同步切换原生标题栏配色',
+        '独立「设置」主页面与极简「关于」页面，支持一键检查 GitHub 新版本',
+        'Rust lofty 真实无损音频规格解析与底栏 Hi-Res / FLAC 详情卡',
+        '侧边栏折叠、顶部全局搜索与基于余弦曲线的柔和音频淡入淡出',
+      ],
       htmlUrl: 'https://github.com/PGD618/Golden-Nanmu-Wood-Music/releases',
       assets: [],
       source: 'fallback',
@@ -149,7 +157,7 @@ export const projects: Project[] = [
         type: 'image',
         src: '/projects/golden-nanmu/library.png',
         title: '本地无损曲库视图',
-        caption: '多目录持久化递归扫描 FLAC / WAV / MP3 / M4A / OGG / OPUS，支持实时搜索、歌手/专辑典藏与收藏管理',
+        caption: '多目录持久化递归扫描 FLAC / WAV / MP3 / M4A / OGG / OPUS，支持全局实时搜索与歌手/专辑典藏',
       },
       {
         type: 'image',
@@ -177,13 +185,13 @@ export const projects: Project[] = [
     askPrompt: '介绍一下金丝楠音乐目前的架构特点和最新版本更新了哪些功能？',
     detail: {
       background:
-        '攒了不少 FLAC 本地无损音乐却一直找不到界面克制耐看的桌面播放器，最初在网安比赛前一晚用 4 小时跑通首个版本；后来决定重新长期维护，把它做成真正能日常主力使用、带有东方黑金木韵质感的开源桌面器物。名字取自「金丝楠」谐音，也是个人器物系列的起点。',
+        '攒了不少 FLAC 本地无损音乐却一直找不到界面克制耐看的桌面播放器，最初在网安比赛前一晚用 4 小时跑通首个版本；后来决定重新长期维护，把它做成真正能日常主力使用、带有东方木韵质感的开源桌面器物。名字取自「金丝楠」谐音，也是个人器物系列的起点。',
       role: '独立产品设计、Rust 后端架构重构与 React 前端交互实现，同时维护 Windows / Linux / macOS 三端 GitHub Actions 打包管线。',
       highlights: [
-        'Rust 模块化后端与本地 HTTP/1.1 Range 流媒体服务：彻底解决无损音频拖动与封面加载问题，spawn_blocking 异步递归扫描大曲库不卡顿',
-        'SHA-256 封面磁盘缓存与按需懒加载：对内嵌封面去重落盘并支持目录 cover.jpg 回退，避免 Base64 IPC 带来的内存飙升',
-        '沉浸式歌词引擎：支持 UTF-8 / BOM / UTF-16 外挂 .lrc 与内嵌标签、多时间戳合唱行、双语合并及酷狗式逐字金丝扫色动效',
-        '跨平台桌面细节：适配 Linux Wayland / X11、Windows、macOS 全局快捷键录制与冲突检测，支持系统托盘驻留与三端 CI 自动出包（.exe / .msi / .deb / .rpm / .AppImage / .dmg）',
+        'Rust 模块化后端 + 本地 HTTP/1.1 Range 流媒体服务：异步递归扫描多目录曲库，实时解析 FLAC 等无损音频采样率、位深、码率与声道规格',
+        '双主题语义化视觉体系（「深檀黑金」↔「宣纸暖木」）与 SHA-256 封面磁盘缓存懒加载，兼顾东方木韵美学与大曲库低内存占用',
+        '沉浸式歌词与柔和播控：外挂/内嵌 LRC 双语合并、酷狗式逐字金丝扫色动效，以及基于余弦曲线的音频淡入淡出',
+        '跨平台桌面工程细节：适配 Linux Wayland / X11、Windows、macOS 全局快捷键、系统托盘驻留与三端 CI 自动发版（.exe / .msi / .deb / .rpm / .AppImage / .dmg）',
       ],
       learnings:
         '从 4 小时原型重构到可持续迭代的跨平台桌面应用，真正体会到「能跑通」与「每天愿意打开用」之间隔着流媒体协议、缓存策略、Wayland 兼容与视觉微雕等无数真实工程细节。',

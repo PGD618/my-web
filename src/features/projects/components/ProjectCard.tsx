@@ -87,6 +87,16 @@ export function ProjectCard({
             <p className={`${v.description} ${isArchived ? 'text-zinc-500' : ''}`}>
               {project.description}
             </p>
+
+            {/* 动态跟踪最新版本进度（随 GitHub Release 自动刷新，不写死在正文里） */}
+            {variant === 'featured' && effectiveRelease && !isArchived && effectiveRelease.summary && (
+              <div className="rounded-2xl border border-amber-400/15 bg-amber-500/[0.04] px-4 py-3 text-xs leading-relaxed text-zinc-300">
+                <span className="mr-2 inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                  {effectiveRelease.tagName} 新进展
+                </span>
+                <span className="font-light text-zinc-400">{effectiveRelease.summary}</span>
+              </div>
+            )}
           </div>
 
           {preview && preview.type === 'image' && (

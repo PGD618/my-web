@@ -15,6 +15,7 @@ import {
   FiCreditCard,
   FiBox,
   FiLock,
+  FiTag,
 } from 'react-icons/fi'
 import { LogoutButton } from '@/features/admin/components/LogoutButton'
 import { ErrorBanner } from '@/features/admin/components/ErrorBanner'
@@ -22,6 +23,7 @@ import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
 import type {
   PrivateAppAccent,
   PrivateAppIcon,
+  PrivateAppProbeResult,
   PrivateAppStatus,
   PrivateAppView,
 } from '@/features/admin/types'
@@ -34,27 +36,31 @@ const ICON_MAP: Record<PrivateAppIcon, typeof FiBox> = {
 
 const ACCENT_MAP: Record<
   PrivateAppAccent,
-  { glow: string; iconBg: string; hoverText: string }
+  { glow: string; iconBg: string; hoverText: string; versionPill: string }
 > = {
   emerald: {
     glow: 'rgba(16, 185, 129, 0.12)',
     iconBg: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
     hoverText: 'group-hover:text-emerald-300',
+    versionPill: 'border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-300/90',
   },
   amber: {
     glow: 'rgba(245, 158, 11, 0.12)',
     iconBg: 'border-amber-500/20 bg-amber-500/10 text-amber-400',
     hoverText: 'group-hover:text-amber-300',
+    versionPill: 'border-amber-400/20 bg-amber-500/[0.08] text-amber-300/90',
   },
   blue: {
     glow: 'rgba(59, 130, 246, 0.12)',
     iconBg: 'border-blue-500/20 bg-blue-500/10 text-blue-400',
     hoverText: 'group-hover:text-blue-300',
+    versionPill: 'border-blue-400/20 bg-blue-500/[0.08] text-blue-300/90',
   },
   violet: {
     glow: 'rgba(139, 92, 246, 0.12)',
     iconBg: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
     hoverText: 'group-hover:text-violet-300',
+    versionPill: 'border-violet-400/20 bg-violet-500/[0.08] text-violet-300/90',
   },
 }
 
@@ -97,7 +103,7 @@ export function AdminDashboardClient({
   privateApps: PrivateAppView[]
 }) {
   const [memoryCount, setMemoryCount] = useState<number | undefined>(undefined)
-  const [statuses, setStatuses] = useState<Record<string, PrivateAppStatus>>({})
+  const [appProbes, setAppProbes] = useState<Record<string, PrivateAppProbeResult>>({})
   const [error, setError] = useState('')
   const router = useRouter()
 
@@ -116,8 +122,19 @@ export function AdminDashboardClient({
     fetchAdminJson('/api/admin/private-apps/status', router)
       .then(result => {
         if (result.kind === 'ok') {
-          const data = result.json as { statuses?: Record<string, PrivateAppStatus> }
-          if (data.statuses) setStatuses(data.statuses)
+          const data = result.json as {
+            statuses?: Record<string, PrivateAppStatus>
+            details?: Record<string, PrivateAppProbeResult>
+          }
+          if (data.details) {
+            setAppProbes(data.details)
+          } else if (data.statuses) {
+            setAppProbes(
+              Object.fromEntries(
+                Object.entries(data.statuses).map(([id, status]) => [id, { status }])
+              )
+            )
+          }
         }
       })
       .catch(() => {
@@ -171,7 +188,8 @@ export function AdminDashboardClient({
             {privateApps.map(app => {
               const Icon = ICON_MAP[app.icon]
               const accent = ACCENT_MAP[app.accent]
-              const status = app.url ? statuses[app.id] : 'unconfigured'
+              const probe = app.url ? appProbes[app.id] : { status: 'unconfigured' as const }
+              const status = probe?.status
 
               if (!app.url) {
                 return (
@@ -217,13 +235,28 @@ export function AdminDashboardClient({
                   >
                     <div className="flex h-full flex-col justify-between">
                       <div>
-                        <div className="mb-5 flex items-center justify-between">
+                        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                           <div
                             className={`flex h-10 w-10 items-center justify-center rounded-2xl border ${accent.iconBg}`}
                           >
                             <Icon className="h-4 w-4" />
                           </div>
-                          <StatusPill status={status} />
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {probe?.version && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-wider ${accent.versionPill}`}
+                              >
+                                <FiTag className="h-2.5 w-2.5" />
+                                {probe.version}
+                              </span>
+                            )}
+                            {probe?.meta && (
+                              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] tracking-wider text-zinc-400">
+                                {probe.meta}
+                              </span>
+                            )}
+                            <StatusPill status={status} />
+                          </div>
                         </div>
                         <h3 className="text-base font-semibold tracking-wide text-white">
                           {app.name}

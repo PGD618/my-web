@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getPrivateAppViews, getPrivateApps } from './privateApps'
+import { extractVersionFromPayload, getPrivateAppViews, getPrivateApps } from './privateApps'
 
 describe('privateApps', () => {
   it('默认包含 Memos 与 BeeCount，未配置环境变量时 url 为 null', () => {
@@ -42,9 +42,34 @@ describe('privateApps', () => {
   })
 
   it('PRIVATE_APPS_JSON 格式非法时安全降级，不影响内置项', () => {
-    const apps = getPrivateAppViews({
+    const apps = getPrivateApps({
       PRIVATE_APPS_JSON: '{invalid-json',
     })
     expect(apps.map(a => a.id)).toEqual(['memos', 'beecount'])
+    expect(apps[0].versionPath).toBe('/api/instance/profile')
+    expect(apps[1].versionPath).toBe('/api/v1/version')
+  })
+
+  it('从 Memos 与 BeeCount 版本接口 JSON 正确提取版本号与附加元信息', () => {
+    expect(
+      extractVersionFromPayload({
+        version: '26.12.19-dev.6afc0b7',
+        commit: '6afc0b7',
+      })
+    ).toEqual({
+      version: 'v26.12.19-dev.6afc0b7',
+      meta: null,
+    })
+
+    expect(
+      extractVersionFromPayload({
+        name: 'BeeCount Cloud',
+        version: 'custom-e85023d',
+        recommended_app_version: '4.1.0',
+      })
+    ).toEqual({
+      version: 'custom-e85023d',
+      meta: 'App v4.1.0',
+    })
   })
 })

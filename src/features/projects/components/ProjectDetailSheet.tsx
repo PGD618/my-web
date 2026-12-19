@@ -148,32 +148,56 @@ export function ProjectDetailSheet({
                       )}
                     </div>
 
-                    {effectiveRelease.summary && (
-                      <p className="text-xs sm:text-[13px] font-light leading-[1.8] text-zinc-400">
-                        {effectiveRelease.summary}
-                      </p>
+                    {effectiveRelease.highlights && effectiveRelease.highlights.length > 0 ? (
+                      <ul className="space-y-2">
+                        {effectiveRelease.highlights.map((item, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2.5 text-xs sm:text-[13px] font-light leading-[1.75] text-zinc-300"
+                          >
+                            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-amber-400/75" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      effectiveRelease.summary && (
+                        <p className="text-xs sm:text-[13px] font-light leading-[1.8] text-zinc-400">
+                          {effectiveRelease.summary}
+                        </p>
+                      )
                     )}
 
                     {effectiveRelease.assets.length > 0 ? (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {effectiveRelease.assets.slice(0, 6).map(asset => (
-                          <a
-                            key={asset.name}
-                            href={asset.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-mono text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
-                          >
-                            <FiDownload className="h-3 w-3 text-amber-300/80" />
-                            <span>{asset.platform}</span>
-                            <span className="text-zinc-500">· {asset.name}</span>
-                            {asset.size > 0 && (
-                              <span className="text-[10px] text-zinc-600">
-                                ({formatSizeMb(asset.size)})
-                              </span>
-                            )}
-                          </a>
-                        ))}
+                      <div className="space-y-2.5 pt-1">
+                        <div className="flex flex-wrap gap-2">
+                          {effectiveRelease.assets.slice(0, 7).map(asset => (
+                            <a
+                              key={asset.name}
+                              href={asset.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-mono text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+                            >
+                              <FiDownload className="h-3 w-3 text-amber-300/80" />
+                              <span>{asset.label || asset.platform}</span>
+                              {asset.size > 0 && (
+                                <span className="text-[10px] text-zinc-500">
+                                  {formatSizeMb(asset.size)}
+                                </span>
+                              )}
+                            </a>
+                          ))}
+                        </div>
+                        <a
+                          href={effectiveRelease.htmlUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-500 transition-colors hover:text-zinc-200"
+                        >
+                          查看完整发布说明
+                          <FiArrowUpRight className="h-3 w-3" />
+                        </a>
                       </div>
                     ) : (
                       <div className="pt-1">

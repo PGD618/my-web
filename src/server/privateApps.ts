@@ -1,9 +1,10 @@
-// 仅在服务端运行：读取私人自托管服务（Memos、BeeCount 等）的地址配置与在线状态探测。
+// 仅在服务端运行：读取私人自托管服务（Memos、BeeCount 等）的地址配置、在线状态与运行版本探测。
 // 绝不在任何公开页面或客户端组件中 import，确保访客侧零暴露。
 
 import type {
   PrivateAppAccent,
   PrivateAppIcon,
+  PrivateAppProbeResult,
   PrivateAppStatus,
   PrivateAppView,
 } from '@/features/admin/types'
@@ -11,6 +12,8 @@ import type {
 export interface PrivateAppRecord extends PrivateAppView {
   /** 仅服务端健康探测用，不下发给客户端 */
   healthPath?: string
+  /** 仅服务端运行版本探测用（如 Memos /api/instance/profile、BeeCount /api/v1/version） */
+  versionPath?: string
 }
 
 const VALID_ICONS = new Set<PrivateAppIcon>(['memo', 'finance', 'tool'])
@@ -29,6 +32,49 @@ function sanitizeHttpUrl(raw: string | undefined): string | null {
   } catch {
     return null
   }
+}
+
+function buildSameOriginUrl(baseUrl: string, subPath: string): string | null {
+  try {
+    const normalizedPath = subPath.startsWith('/') ? subPath : `/${subPath}`
+    const base = new URL(baseUrl)
+    const target = new URL(normalizedPath, base)
+    return target.origin === base.origin ? target.toString() : null
+  } catch {
+    return null
+  }
+}
+
+function formatVersionLabel(raw: string): string {
+  const cleaned = raw.trim().slice(0, 48)
+  if (!cleaned) return ''
+  // 以数字开头的语义化/日期版本统一补 v 前缀（如 26.12.19-dev.6afc0b7 -> v26.12.19-dev.6afc0b7）
+  return /^\d/.test(cleaned) ? `v${cleaned}` : cleaned
+}
+
+/** 从私人服务版本接口的 JSON 响应中提取规范化版本号与附加信息 */
+export function extractVersionFromPayload(
+  payload: unknown
+): { version: string | null; meta: string | null } {
+  if (!payload || typeof payload !== 'object') {
+    return { version: null, meta: null }
+  }
+  const obj = payload as Record<string, unknown>
+
+  const rawVersion =
+    typeof obj.version === 'string'
+      ? obj.version
+      : typeof obj.tag_name === 'string'
+        ? obj.tag_name
+        : ''
+  const version = rawVersion ? formatVersionLabel(rawVersion) : null
+
+  let meta: string | null = null
+  if (typeof obj.recommended_app_version === 'string' && obj.recommended_app_version.trim()) {
+    meta = `App ${formatVersionLabel(obj.recommended_app_version)}`
+  }
+
+  return { version, meta }
 }
 
 function parseExtraPrivateApps(raw: string | undefined): PrivateAppRecord[] {
@@ -56,6 +102,7 @@ function parseExtraPrivateApps(raw: string | undefined): PrivateAppRecord[] {
         icon,
         accent,
         healthPath: typeof item.healthPath === 'string' ? item.healthPath.trim() : undefined,
+        versionPath: typeof item.versionPath === 'string' ? item.versionPath.trim() : undefined,
       })
     }
     return result
@@ -65,7 +112,7 @@ function parseExtraPrivateApps(raw: string | undefined): PrivateAppRecord[] {
 }
 
 /**
- * 获取全部私人应用配置（含服务端健康探测路径）。
+ * 获取全部私人应用配置（含服务端健康与版本探测路径）。
  * 内置 Memos 与 BeeCount，支持通过 PRIVATE_APPS_JSON 扩展更多私人服务。
  */
 export function getPrivateApps(
@@ -81,6 +128,7 @@ export function getPrivateApps(
       envVar: 'PRIVATE_MEMOS_URL',
       icon: 'memo',
       accent: 'emerald',
+      versionPath: '/api/instance/profile',
     },
     {
       id: 'beecount',
@@ -91,6 +139,8 @@ export function getPrivateApps(
       envVar: 'PRIVATE_BEECOUNT_URL',
       icon: 'finance',
       accent: 'amber',
+      healthPath: '/healthz',
+      versionPath: '/api/v1/version',
     },
   ]
 
@@ -136,22 +186,66 @@ async function pingUrl(url: string): Promise<boolean> {
   }
 }
 
-/** 服务端探测单个私人应用是否在线，避免浏览器跨域或直接暴露探测细节。 */
-export async function probePrivateAppStatus(app: PrivateAppRecord): Promise<PrivateAppStatus> {
-  if (!app.url) return 'unconfigured'
-
-  if (app.healthPath) {
-    const normalizedPath = app.healthPath.startsWith('/') ? app.healthPath : `/${app.healthPath}`
-    try {
-      const base = new URL(app.url)
-      const target = new URL(normalizedPath, base)
-      if (target.origin === base.origin && (await pingUrl(target.toString()))) {
-        return 'online'
+async function probeVersionEndpoint(
+  url: string
+): Promise<{ reachable: boolean; version: string | null; meta: string | null }> {
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'manual',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    })
+    if (res.ok) {
+      const contentType = res.headers.get('content-type') ?? ''
+      if (contentType.includes('application/json')) {
+        const json = await res.json()
+        const extracted = extractVersionFromPayload(json)
+        return { reachable: true, ...extracted }
       }
-    } catch {
-      // ignore malformed healthPath
+      return { reachable: true, version: null, meta: null }
+    }
+    return {
+      reachable: res.status < 500 && res.status !== 404,
+      version: null,
+      meta: null,
+    }
+  } catch {
+    return { reachable: false, version: null, meta: null }
+  }
+}
+
+/** 服务端探测单个私人应用的在线状态与当前运行版本号。 */
+export async function probePrivateAppInfo(app: PrivateAppRecord): Promise<PrivateAppProbeResult> {
+  if (!app.url) return { status: 'unconfigured', version: null, meta: null }
+
+  if (app.versionPath) {
+    const targetUrl = buildSameOriginUrl(app.url, app.versionPath)
+    if (targetUrl) {
+      const result = await probeVersionEndpoint(targetUrl)
+      if (result.reachable) {
+        return {
+          status: 'online',
+          version: result.version,
+          meta: result.meta,
+        }
+      }
     }
   }
 
-  return (await pingUrl(app.url)) ? 'online' : 'offline'
+  if (app.healthPath) {
+    const targetUrl = buildSameOriginUrl(app.url, app.healthPath)
+    if (targetUrl && (await pingUrl(targetUrl))) {
+      return { status: 'online', version: null, meta: null }
+    }
+  }
+
+  const alive = await pingUrl(app.url)
+  return { status: alive ? 'online' : 'offline', version: null, meta: null }
+}
+
+/** 兼容旧调用方：仅返回在线状态。 */
+export async function probePrivateAppStatus(app: PrivateAppRecord): Promise<PrivateAppStatus> {
+  return (await probePrivateAppInfo(app)).status
 }

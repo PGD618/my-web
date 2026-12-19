@@ -30,6 +30,14 @@ export type PrivateAppIcon = 'memo' | 'finance' | 'tool'
 export type PrivateAppAccent = 'emerald' | 'amber' | 'blue' | 'violet'
 export type PrivateAppStatus = 'online' | 'offline' | 'unconfigured'
 
+export interface PrivateAppProbeResult {
+  status: PrivateAppStatus
+  /** 服务当前运行版本号（服务端实时探测，仅站主可见） */
+  version?: string | null
+  /** 附加版本信息（例如 BeeCount 推荐客户端版本） */
+  meta?: string | null
+}
+
 export interface PrivateAppView {
   id: string
   name: string
