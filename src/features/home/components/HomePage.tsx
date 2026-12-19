@@ -57,7 +57,7 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/projects/releases')
+    fetch('/api/projects/releases', { cache: 'no-store' })
       .then(res => (res.ok ? res.json() : null))
       .then((data: { releases?: Record<string, ProjectReleaseInfo> } | null) => {
         if (!cancelled && data?.releases) {

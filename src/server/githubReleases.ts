@@ -1,6 +1,11 @@
 // 仅在服务端运行：按 projects.ts 白名单拉取积极维护中公开仓库的最新 GitHub Release。
 // 严格只返回版本发布信息（版本号、动态更新要点、安装包下载链接），绝不暴露 Star 数或 commit 流水，
 // 也不接受客户端传入任意仓库名（零 SSRF 风险）。
+//
+// 抗限流策略：
+// 1. 优先查 GitHub REST API `/releases/latest`（可拿到直链安装包 assets）；
+// 2. 当共享出口 IP 触发 `api.github.com` 匿名 60/h 限流（403/429）时，自动无缝回退到无 API 限流的
+//    官方 `https://github.com/{repo}/releases.atom`，确保新版本与更新说明始终在 1 分钟内自动同步。
 
 import {
   projects,
@@ -8,8 +13,8 @@ import {
   type ProjectReleaseInfo,
 } from '@/data/projects'
 
-const CACHE_TTL_MS = 5 * 60 * 1000
-const FETCH_TIMEOUT_MS = 4000
+const CACHE_TTL_MS = 60 * 1000
+const FETCH_TIMEOUT_MS = 4500
 
 interface CacheEntry {
   expiresAt: number
@@ -53,10 +58,23 @@ function stripInlineMarkdown(line: string): string {
     .trim()
 }
 
+function decodeHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+}
+
+function stripHtmlTags(html: string): string {
+  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+}
+
 /**
  * 从 GitHub Release Markdown 正文中自动提取更新要点与简短进度摘要：
  * - 自动过滤「安装包说明 / 完整变更对比 / 分割线之后」的模板尾注；
- * - 提取前 5 条功能/优化亮点供详情页展示，同时拼出简洁单行摘要供卡片跟踪最新进度。
+ * - 提取前 5 条功能/优化/修复亮点供详情页展示，同时拼出简洁单行摘要供卡片跟踪最新进度。
  */
 export function parseReleaseNotes(
   body: string | undefined,
@@ -74,7 +92,6 @@ export function parseReleaseNotes(
   for (const rawLine of lines) {
     const line = rawLine.trim()
     if (!line) continue
-    // 遇到分割线或安装包说明区块即停止，避免把固定下载模板混入更新亮点
     if (/^-{3,}$/.test(line) || /^#+\s*.*(安装包|下载说明|assets|full changelog)/i.test(line)) {
       break
     }
@@ -104,7 +121,6 @@ export function parseReleaseNotes(
     return { summary, highlights }
   }
 
-  // 非列表型 Release 正文：回退清洗为单行摘要
   const plain = lines
     .map(l => stripInlineMarkdown(l.replace(/^#+\s*/, '')))
     .filter(l => l && !/^-{3,}$/.test(l))
@@ -115,6 +131,69 @@ export function parseReleaseNotes(
   return {
     summary: plain.length > 180 ? `${plain.slice(0, 177)}…` : plain,
     highlights: [],
+  }
+}
+
+/**
+ * 解析 GitHub 官方 `releases.atom` XML 首条 Release：
+ * 不走 api.github.com，不受匿名 60 req/hr 出口 IP 限流影响。
+ */
+export function parseReleasesAtom(xml: string, repo: string): ProjectReleaseInfo | null {
+  const entryMatch = xml.match(/<entry>([\s\S]*?)<\/entry>/)
+  if (!entryMatch) return null
+  const entry = entryMatch[1]
+
+  const linkHref = entry.match(/<link[^>]*href="([^"]+)"/)?.[1]
+  const tagFromLink = linkHref?.match(/\/releases\/tag\/([^/?#"]+)/)?.[1]
+  const tagFromId = entry.match(/<id>[^<]*\/([^/<]+)<\/id>/)?.[1]
+  const tagName = tagFromLink ? decodeURIComponent(tagFromLink) : tagFromId
+  if (!tagName) return null
+
+  const titleRaw = entry.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1] ?? tagName
+  const name = decodeHtmlEntities(titleRaw).trim() || tagName
+  const updated = entry.match(/<updated>([^<]+)<\/updated>/)?.[1]?.slice(0, 10)
+  const contentEscaped = entry.match(/<content[^>]*>([\s\S]*?)<\/content>/)?.[1] ?? ''
+  const html = decodeHtmlEntities(contentEscaped)
+
+  // 截取 <hr> 或「安装包说明」之前的更新主体
+  const cutByHr = html.split(/<hr\s*\/?>/i)[0] ?? html
+  const cutByAssetsHeading = cutByHr.split(/<h[1-6][^>]*>[^<]*(安装包|下载说明)[^<]*<\/h[1-6]>/i)[0] ?? cutByHr
+
+  const bullets: string[] = []
+  const shortTitles: string[] = []
+  const liRegex = /<li>([\s\S]*?)<\/li>/gi
+  let m: RegExpExecArray | null
+  while ((m = liRegex.exec(cutByAssetsHeading)) !== null) {
+    const inner = m[1]
+    const strongLead = inner.match(/<strong>([\s\S]*?)<\/strong>/i)?.[1]
+    const clean = stripHtmlTags(inner)
+    if (clean) {
+      bullets.push(clean)
+      shortTitles.push(
+        strongLead ? stripHtmlTags(strongLead) : clean.split(/[：:。]/)[0].slice(0, 26)
+      )
+    }
+  }
+
+  const highlights = bullets.slice(0, 5)
+  const leadSummary = shortTitles.slice(0, 4).join(' · ')
+  const fallbackPlain = stripHtmlTags(cutByAssetsHeading.replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, ''))
+  const summary =
+    leadSummary.length > 0
+      ? leadSummary.length > 140
+        ? `${leadSummary.slice(0, 137)}…`
+        : leadSummary
+      : fallbackPlain.slice(0, 180)
+
+  return {
+    tagName,
+    name,
+    publishedAt: updated,
+    summary,
+    highlights,
+    htmlUrl: linkHref || `https://github.com/${repo}/releases/tag/${encodeURIComponent(tagName)}`,
+    assets: [],
+    source: 'release',
   }
 }
 
@@ -157,12 +236,12 @@ async function fetchRepoRelease(
 ): Promise<ProjectReleaseInfo | null> {
   const headers = buildGithubHeaders()
 
-  // 1. 优先读取正式发布的 Latest Release（含动态更新说明与各平台下载产物）
+  // 1. 优先读取 GitHub REST API `/releases/latest`（带直链下载产物）
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers,
+      cache: 'no-store',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      next: { revalidate: 300 },
     })
 
     if (res.ok) {
@@ -202,15 +281,33 @@ async function fetchRepoRelease(
       }
     }
   } catch {
-    // 降级到 tag 或静态兜底
+    // 降级到无 API 限流的 releases.atom
   }
 
-  // 2. 若尚未正式 Publish Release，回退读取最新 Git Tag
+  // 2. 无 API 限流官方 Atom Feed（解决 Vercel / 云服务器共享 IP 触发 api.github.com 403 限流）
+  try {
+    const atomRes = await fetch(`https://github.com/${repo}/releases.atom`, {
+      headers: { 'User-Agent': 'PGD618-Studio-Hub' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+    if (atomRes.ok) {
+      const xml = await atomRes.text()
+      const parsed = parseReleasesAtom(xml, repo)
+      if (parsed) {
+        return parsed
+      }
+    }
+  } catch {
+    // 继续尝试 tags 或静态兜底
+  }
+
+  // 3. 若尚未正式 Publish Release，回退读取最新 Git Tag
   try {
     const tagRes = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=1`, {
       headers,
+      cache: 'no-store',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      next: { revalidate: 300 },
     })
     if (tagRes.ok) {
       const tags = (await tagRes.json()) as RawGitHubTag[]

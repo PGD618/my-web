@@ -49,7 +49,7 @@ export default function ProjectsPage() {
   // 轻量拉取服务端缓存的公开项目最新 Release（无 Star / commit 噪音，失败时无缝回退静态兜底）
   useEffect(() => {
     let cancelled = false
-    fetch('/api/projects/releases')
+    fetch('/api/projects/releases', { cache: 'no-store' })
       .then(res => (res.ok ? res.json() : null))
       .then((data: { releases?: Record<string, ProjectReleaseInfo> } | null) => {
         if (!cancelled && data?.releases) {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getActiveProjectReleases } from '@/server/githubReleases'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
@@ -10,7 +11,8 @@ export async function GET() {
       { releases },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+          // 浏览器不缓存（刷新即重验证），Vercel 边缘节点缓存 60s 兼顾实时性与抗突发流量
+          'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=60',
         },
       }
     )

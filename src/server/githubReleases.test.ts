@@ -3,6 +3,7 @@ import {
   detectAssetPlatform,
   formatAssetLabel,
   parseReleaseNotes,
+  parseReleasesAtom,
   summarizeReleaseBody,
 } from './githubReleases'
 import { getProjectById, projects } from '@/data/projects'
@@ -42,6 +43,36 @@ describe('githubReleases helpers', () => {
     ])
     expect(parsed.summary).toBe('深浅双主题一键切换 · 真实无损音频规格解析')
     expect(summarizeReleaseBody('', 'fallback')).toBe('fallback')
+  })
+
+  it('在 api.github.com 限流时能从 releases.atom 准确解析最新版本与更新要点', () => {
+    const atomXml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1187917994/v0.3.1</id>
+    <updated>2026-12-19T08:32:17Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PGD618/Golden-Nanmu-Wood-Music/releases/tag/v0.3.1"/>
+    <title>金丝楠音乐 v0.3.1</title>
+    <content type="html">&lt;h2&gt;金丝楠音乐 v0.3.1&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;修复后台全局快捷键延迟&lt;/strong&gt;：改为基于真实时钟调度&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;修复后台切歌静音问题&lt;/strong&gt;：确保托盘连续播放稳定有声&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr&gt;
+&lt;h3&gt;📦 安装包说明&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;Windows: exe&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+</feed>`
+
+    const parsed = parseReleasesAtom(atomXml, 'PGD618/Golden-Nanmu-Wood-Music')
+    expect(parsed?.tagName).toBe('v0.3.1')
+    expect(parsed?.name).toBe('金丝楠音乐 v0.3.1')
+    expect(parsed?.publishedAt).toBe('2026-12-19')
+    expect(parsed?.summary).toBe('修复后台全局快捷键延迟 · 修复后台切歌静音问题')
+    expect(parsed?.highlights).toEqual([
+      '修复后台全局快捷键延迟：改为基于真实时钟调度',
+      '修复后台切歌静音问题：确保托盘连续播放稳定有声',
+    ])
   })
 })
 
