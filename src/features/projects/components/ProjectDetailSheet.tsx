@@ -1,22 +1,39 @@
+'use client'
+
 import Link from 'next/link'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
 import { motion } from 'framer-motion'
-import { FiX, FiArrowUpRight, FiMessageCircle } from 'react-icons/fi'
-import type { Project } from '@/data/projects'
+import {
+  FiX,
+  FiArrowUpRight,
+  FiMessageCircle,
+  FiArchive,
+  FiDownload,
+  FiPackage,
+} from 'react-icons/fi'
+import type { Project, ProjectReleaseInfo } from '@/data/projects'
 import { slideInXItem, staggerContainer } from '@/shared/motion/motion'
 import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
+import { ProjectShowcaseCarousel } from './ProjectShowcaseCarousel'
 import { TagList } from './TagList'
 
 const sheetContainer = staggerContainer({ stagger: 0.05, delay: 0.08 })
 const sheetSection = slideInXItem({ offset: 16, duration: 0.45 })
 
+function formatSizeMb(bytes: number): string {
+  if (!bytes || bytes <= 0) return ''
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function ProjectDetailSheet({
   project,
+  release,
   open,
   onOpenChange,
 }: {
   project: Project | null
+  release?: ProjectReleaseInfo
   open: boolean
   onOpenChange: (v: boolean) => void
 }) {
@@ -24,13 +41,15 @@ export function ProjectDetailSheet({
 
   const d = project.detail
   const hasDetail = d && (d.background || d.role || d.highlights?.length || d.learnings)
+  const isArchived = project.maintenance === 'archived'
+  const effectiveRelease = !isArchived ? (release ?? project.fallbackRelease) : undefined
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="sheet-overlay fixed inset-0 z-100 bg-black/60 backdrop-blur-sm" />
 
-        <DialogPrimitive.Content className="sheet-content fixed right-0 top-0 z-101 h-full w-[90%] md:w-[65%] lg:w-[60%] max-w-200 bg-zinc-950 border-l border-white/10 outline-none">
+        <DialogPrimitive.Content className="sheet-content fixed right-0 top-0 z-101 h-full w-[92%] md:w-[68%] lg:w-[60%] max-w-210 bg-zinc-950 border-l border-white/10 outline-none">
           <VisuallyHidden>
             <DialogPrimitive.Title>{project.title} 详情</DialogPrimitive.Title>
             <DialogPrimitive.Description>{project.subtitle}</DialogPrimitive.Description>
@@ -38,7 +57,7 @@ export function ProjectDetailSheet({
 
           <div className="h-full overflow-y-auto custom-scrollbar">
             {/* 关闭按钮 */}
-            <div className="sticky top-0 z-10 flex justify-end p-4 md:p-6 bg-zinc-950/80 backdrop-blur-md">
+            <div className="sticky top-0 z-20 flex justify-end p-4 md:p-6 bg-zinc-950/85 backdrop-blur-md">
               <DialogPrimitive.Close asChild>
                 <button
                   aria-label="关闭详情"
@@ -54,23 +73,124 @@ export function ProjectDetailSheet({
               variants={sheetContainer}
               initial="hidden"
               animate="show"
-              className="px-6 md:px-10 pb-12 md:pb-16 space-y-8 -mt-4"
+              className="px-6 md:px-10 pb-14 md:pb-16 space-y-8 -mt-4"
             >
               {/* 顶线 + 标题 */}
               <motion.div variants={sheetSection} className="space-y-4">
-                <div className={`h-px w-24 bg-linear-to-r ${project.gradient}`} />
+                <div
+                  className={`h-px w-24 bg-linear-to-r ${project.gradient} ${
+                    isArchived ? 'opacity-40 grayscale' : ''
+                  }`}
+                />
                 <div>
-                  <h2 className="font-serif text-2xl md:text-3xl font-semibold text-white tracking-[0.02em]">{project.title}</h2>
-                  <p className="text-zinc-500 text-sm font-mono mt-1 tracking-wide">{project.subtitle}</p>
+                  <h2 className="font-serif text-2xl md:text-3xl font-semibold text-white tracking-[0.02em]">
+                    {project.title}
+                  </h2>
+                  <p className="text-zinc-500 text-sm font-mono mt-1 tracking-wide">
+                    {project.subtitle}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <ProjectBadge project={project} />
-                  <ProjectStatusDot status={project.status} />
+                  <ProjectStatusDot status={project.status} maintenance={project.maintenance} />
                   <span className="text-[11px] font-mono tabular-nums text-zinc-600 uppercase tracking-widest">
                     {project.year}
                   </span>
                 </div>
               </motion.div>
+
+              {/* 不再维护提示 */}
+              {isArchived && (
+                <motion.div
+                  variants={sheetSection}
+                  className="flex items-start gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3.5 text-xs font-light leading-relaxed text-zinc-400"
+                >
+                  <FiArchive className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                  <span>
+                    {project.archivedNote ?? '该项目当前不再维护，此处保留历史架构与实践记录，后续如重启维护将重新开放。'}
+                  </span>
+                </motion.div>
+              )}
+
+              {/* 视觉展示轮播（截图 / 视频） */}
+              {project.showcase && project.showcase.length > 0 && (
+                <motion.div variants={sheetSection} className="space-y-3">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
+                    <span className="w-4 h-px bg-zinc-700" />
+                    界面与功能预览
+                  </h3>
+                  <ProjectShowcaseCarousel items={project.showcase} />
+                </motion.div>
+              )}
+
+              {/* 版本发布（仅积极维护中的项目展示 Release，不展示 Star 与 commit 流水） */}
+              {effectiveRelease && (
+                <motion.div variants={sheetSection} className="space-y-3">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
+                    <span className="w-4 h-px bg-zinc-700" />
+                    最新版本 · Release
+                  </h3>
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/45 p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] text-amber-300">
+                          <FiPackage className="h-3 w-3" />
+                          {effectiveRelease.tagName}
+                        </span>
+                        <span className="text-sm font-medium text-zinc-200">
+                          {effectiveRelease.name}
+                        </span>
+                      </div>
+                      {effectiveRelease.publishedAt && (
+                        <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                          {effectiveRelease.publishedAt}
+                        </span>
+                      )}
+                    </div>
+
+                    {effectiveRelease.summary && (
+                      <p className="text-xs sm:text-[13px] font-light leading-[1.8] text-zinc-400">
+                        {effectiveRelease.summary}
+                      </p>
+                    )}
+
+                    {effectiveRelease.assets.length > 0 ? (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {effectiveRelease.assets.slice(0, 6).map(asset => (
+                          <a
+                            key={asset.name}
+                            href={asset.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-mono text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+                          >
+                            <FiDownload className="h-3 w-3 text-amber-300/80" />
+                            <span>{asset.platform}</span>
+                            <span className="text-zinc-500">· {asset.name}</span>
+                            {asset.size > 0 && (
+                              <span className="text-[10px] text-zinc-600">
+                                ({formatSizeMb(asset.size)})
+                              </span>
+                            )}
+                          </a>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="pt-1">
+                        <a
+                          href={effectiveRelease.htmlUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-400 transition-colors hover:text-white"
+                        >
+                          查看 GitHub Releases 发布页（Windows / Linux / macOS）
+                          <FiArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
 
               {/* 项目背景 */}
               {d?.background && (
@@ -142,23 +262,21 @@ export function ProjectDetailSheet({
                 </motion.div>
               )}
 
-              {/* 链接与交互 */}
+              {/* 链接与青砚联动 */}
               <motion.div variants={sheetSection} className="space-y-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-[0.25em] text-zinc-500 flex items-center gap-2">
                   <span className="w-4 h-px bg-zinc-700" />
-                  链接与体验
+                  链接与青砚联动
                 </h3>
                 <div className="flex flex-wrap items-center gap-4">
-                  {project.action === 'open-ai-pet' && (
-                    <Link
-                      href={`/chat?q=${encodeURIComponent('介绍一下你和这个主站的整体架构')}`}
-                      onClick={() => onOpenChange(false)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-zinc-200"
-                    >
-                      <FiMessageCircle className="w-3.5 h-3.5" />
-                      立即体验青砚
-                    </Link>
-                  )}
+                  <Link
+                    href={`/chat?q=${encodeURIComponent(project.askPrompt)}`}
+                    onClick={() => onOpenChange(false)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-zinc-200"
+                  >
+                    <FiMessageCircle className="w-3.5 h-3.5" />
+                    {project.action === 'open-ai-pet' ? '立即体验青砚' : '让青砚聊聊这个项目'}
+                  </Link>
                   {project.links.map(link => (
                     <a
                       key={link.label}

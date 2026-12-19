@@ -1,4 +1,4 @@
-import { FiCode, FiStar, FiBriefcase, FiBox, FiGitBranch } from 'react-icons/fi'
+import { FiCode, FiStar, FiBriefcase, FiBox, FiGitBranch, FiArchive } from 'react-icons/fi'
 import type { Project } from '@/data/projects'
 
 const CATEGORY_STYLE = {
@@ -31,10 +31,15 @@ export function ProjectBadge({ project }: { project: Project }) {
     className: 'bg-zinc-500/10 border-zinc-500/20 text-zinc-400',
   }
   const Icon = cfg.icon
+  const archived = project.maintenance === 'archived'
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[9px] font-mono uppercase tracking-[0.16em] ${cfg.className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[9px] font-mono uppercase tracking-[0.16em] ${
+        archived
+          ? 'bg-white/[0.02] border-white/[0.08] text-zinc-500'
+          : cfg.className
+      }`}
     >
       <Icon className="w-2.5 h-2.5" />
       {cfg.label}
@@ -42,20 +47,34 @@ export function ProjectBadge({ project }: { project: Project }) {
   )
 }
 
-export function ProjectStatusDot({ status }: { status: Project['status'] }) {
+export function ProjectStatusDot({
+  status,
+  maintenance,
+}: {
+  status: Project['status']
+  maintenance?: Project['maintenance']
+}) {
+  if (maintenance === 'archived' || status === 'archived') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.02] px-2 py-0.5 text-[10px] font-mono tracking-wider text-zinc-500">
+        <FiArchive className="h-2.5 w-2.5 text-zinc-600" />
+        不再维护
+      </span>
+    )
+  }
   if (status === 'live') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-emerald-400/80">
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono tracking-wider text-emerald-400/85">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
-        Live
+        维护中
       </span>
     )
   }
   if (status === 'building') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-amber-400/80">
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono tracking-wider text-amber-400/85">
         <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-        Building
+        构建中
       </span>
     )
   }

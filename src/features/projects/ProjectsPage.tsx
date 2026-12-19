@@ -1,6 +1,7 @@
 ﻿'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import {
   EASE_OUT,
@@ -11,7 +12,12 @@ import {
 } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { FiLayers } from 'react-icons/fi'
-import { projects, type Project } from '@/data/projects'
+import {
+  getProjectById,
+  projects,
+  type Project,
+  type ProjectReleaseInfo,
+} from '@/data/projects'
 import { ProjectCard } from '@/features/projects/components/ProjectCard'
 import { ProjectDetailSheet } from '@/features/projects/components/ProjectDetailSheet'
 
@@ -19,39 +25,66 @@ const containerVariants = staggerContainer({ stagger: 0.06, delay: 0.12 })
 const itemVariants = fadeUpItem({ offset: 14, duration: 0.5 })
 const titleMask = maskRiseItem({ delay: 0.06, duration: 0.68 })
 
-type FilterKey = 'all' | 'modules' | 'internship' | 'product'
+type FilterKey = 'all' | 'active' | 'internship' | 'archived'
 
 const FILTERS: { key: FilterKey; label: string; match: (p: Project) => boolean }[] = [
   { key: 'all', label: '全部', match: () => true },
-  {
-    key: 'modules',
-    label: '模块与开源',
-    match: p => p.category === 'module' || p.category === 'opensource',
-  },
+  { key: 'active', label: '维护中', match: p => p.maintenance === 'active' },
   { key: 'internship', label: '实习项目', match: p => p.category === 'internship' },
-  { key: 'product', label: '独立产品', match: p => p.category === 'product' },
+  { key: 'archived', label: '不再维护', match: p => p.maintenance === 'archived' },
 ]
 
 export default function ProjectsPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const projectIdParam = searchParams.get('id')
+
   const [filter, setFilter] = useState<FilterKey>('all')
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
-  const [open, setOpen] = useState(false)
+  const [releases, setReleases] = useState<Record<string, ProjectReleaseInfo>>({})
+
+  // 直接以 URL ?id=<slug> 作为单一真相源：支持站内/青砚卡片直达、分享链接与刷新保持
+  const selectedProject = getProjectById(projectIdParam) ?? null
+  const open = selectedProject !== null
+
+  // 轻量拉取服务端缓存的公开项目最新 Release（无 Star / commit 噪音，失败时无缝回退静态兜底）
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/projects/releases')
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: { releases?: Record<string, ProjectReleaseInfo> } | null) => {
+        if (!cancelled && data?.releases) {
+          setReleases(data.releases)
+        }
+      })
+      .catch(() => {
+        // fallbackRelease in projects.ts already provides baseline release info
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const activeFilter = FILTERS.find(f => f.key === filter) ?? FILTERS[0]
   const visible = projects.filter(activeFilter.match)
 
-  // 仅在「全部」视图里将 flagship 模块置顶大图展示，其余平铺网格
   const featuredItems = filter === 'all' ? visible.filter(p => p.featured) : []
-  const gridItems = filter === 'all' ? visible.filter(p => !p.featured) : visible
+  const activeGridItems =
+    filter === 'all'
+      ? visible.filter(p => !p.featured && p.maintenance === 'active')
+      : visible.filter(p => p.maintenance === 'active')
+  const archivedGridItems =
+    filter === 'all'
+      ? visible.filter(p => !p.featured && p.maintenance === 'archived')
+      : visible.filter(p => p.maintenance === 'archived')
 
   const handleCardClick = (project: Project) => {
-    setSelectedProject(project)
-    setOpen(true)
+    router.replace(`/projects?id=${encodeURIComponent(project.id)}`, { scroll: false })
   }
 
   const handleOpenChange = (isOpen: boolean) => {
-    setOpen(isOpen)
-    if (!isOpen) setSelectedProject(null)
+    if (!isOpen) {
+      router.replace('/projects', { scroll: false })
+    }
   }
 
   return (
@@ -83,7 +116,7 @@ export default function ProjectsPage() {
                 </motion.span>
               </h1>
               <p className="text-zinc-500 text-base mt-3 font-light tracking-wide max-w-xl">
-                收纳独立小模块、开源项目与工程实践。点击任意卡片查看架构与细节。
+                持续维护的主力作品与归档历史实践一目了然。点击任意卡片查看界面预览、版本发布与架构细节，也可直接让青砚展开聊聊。
               </p>
             </div>
 
@@ -133,7 +166,7 @@ export default function ProjectsPage() {
               transition={{ duration: 0.24, ease: EASE_OUT }}
               className="space-y-12"
             >
-              {/* Flagship 主打作品 */}
+              {/* Flagship 持续维护主力作品 */}
               {featuredItems.length > 0 && (
                 <section className="space-y-5">
                   {featuredItems.map(p => (
@@ -141,30 +174,56 @@ export default function ProjectsPage() {
                       key={p.id}
                       project={p}
                       variant="featured"
+                      release={releases[p.id]}
                       onClick={() => handleCardClick(p)}
                     />
                   ))}
                 </section>
               )}
 
-              {/* 模块与作品网格 */}
-              {gridItems.length > 0 && (
+              {/* 其他维护中项目 */}
+              {activeGridItems.length > 0 && (
                 <section className="space-y-5">
                   {featuredItems.length > 0 && (
                     <div className="flex items-center gap-4 pt-2">
-                      <span className="text-[10px] font-mono uppercase tracking-[0.28em] text-zinc-600">
-                        More Works &amp; Open Source
+                      <span className="text-[10px] font-mono uppercase tracking-[0.28em] text-zinc-500">
+                        Active Practice · 进行中
                       </span>
                       <div className="h-px flex-1 bg-white/[0.06]" />
                     </div>
                   )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {gridItems.map(p => (
+                    {activeGridItems.map(p => (
                       <ProjectCard
                         key={p.id}
                         project={p}
                         variant="grid"
+                        release={releases[p.id]}
+                        onClick={() => handleCardClick(p)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* 已归档 / 不再维护项目 */}
+              {archivedGridItems.length > 0 && (
+                <section className="space-y-5">
+                  <div className="flex items-center gap-4 pt-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.28em] text-zinc-600">
+                      Archive · 不再维护（后续恢复维护将重新开放）
+                    </span>
+                    <div className="h-px flex-1 bg-white/[0.05]" />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {archivedGridItems.map(p => (
+                      <ProjectCard
+                        key={p.id}
+                        project={p}
+                        variant="grid"
+                        release={releases[p.id]}
                         onClick={() => handleCardClick(p)}
                       />
                     ))}
@@ -184,7 +243,12 @@ export default function ProjectsPage() {
         </motion.div>
       </motion.div>
 
-      <ProjectDetailSheet project={selectedProject} open={open} onOpenChange={handleOpenChange} />
+      <ProjectDetailSheet
+        project={selectedProject}
+        release={selectedProject ? releases[selectedProject.id] : undefined}
+        open={open}
+        onOpenChange={handleOpenChange}
+      />
     </div>
   )
 }

@@ -224,7 +224,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {featuredWorks.map(work => (
               <motion.div key={work.id} variants={cardScaleVariants}>
-                <Link href="/projects" className="group block h-full">
+                <Link href={`/projects?id=${encodeURIComponent(work.id)}`} className="group block h-full">
                   <SpotlightCard
                     className="h-full rounded-[28px] border border-white/[0.06] bg-zinc-900/35 backdrop-blur-md transition-all duration-500 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/60"
                     topHairline={false}
@@ -234,12 +234,19 @@ export default function HomePage() {
                       <div className="space-y-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <ProjectBadge project={work} />
-                          <ProjectStatusDot status={work.status} />
+                          <ProjectStatusDot status={work.status} maintenance={work.maintenance} />
                         </div>
                         <div>
-                          <h3 className="text-base font-semibold tracking-tight text-white transition-colors group-hover:text-zinc-100">
-                            {work.title}
-                          </h3>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-semibold tracking-tight text-white transition-colors group-hover:text-zinc-100">
+                              {work.title}
+                            </h3>
+                            {work.fallbackRelease && (
+                              <span className="rounded-full border border-amber-400/20 bg-amber-500/[0.08] px-2 py-0.5 font-mono text-[9px] text-amber-300/90">
+                                {work.fallbackRelease.tagName}
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-1 text-[11px] font-mono text-zinc-500">{work.subtitle}</p>
                         </div>
                         <p className="line-clamp-2 text-xs font-light leading-relaxed text-zinc-400">

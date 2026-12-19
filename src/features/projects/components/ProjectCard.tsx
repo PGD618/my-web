@@ -1,6 +1,7 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import { FiMessageCircle } from 'react-icons/fi'
-import type { Project } from '@/data/projects'
+import { FiMessageCircle, FiTag, FiImage } from 'react-icons/fi'
+import type { Project, ProjectReleaseInfo } from '@/data/projects'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
 import { TagList } from './TagList'
@@ -30,38 +31,84 @@ const VARIANTS = {
 export function ProjectCard({
   project,
   variant,
+  release,
   onClick,
 }: {
   project: Project
   variant: keyof typeof VARIANTS
+  release?: ProjectReleaseInfo
   onClick: () => void
 }) {
   const v = VARIANTS[variant]
   const Title = variant === 'grid' ? 'h3' : 'h2'
+  const isArchived = project.maintenance === 'archived'
+  const effectiveRelease = release ?? project.fallbackRelease
+  const preview = variant === 'featured' ? project.showcase?.[0] : undefined
 
   return (
-    <SpotlightCard onClick={onClick} className={`group ${v.card}`} topHairline={false}>
-      {/* 1px 极细主题顶光线条，替代高饱和厚色条，更克制高级 */}
-      <div className={`h-px w-full bg-linear-to-r ${project.gradient}`} />
+    <SpotlightCard
+      onClick={onClick}
+      className={`group ${v.card} ${isArchived ? 'bg-zinc-900/25 border-white/[0.05]' : ''}`}
+      topHairline={false}
+    >
+      {/* 1px 极细主题顶光线条，归档项目自动降饱和以示区分 */}
+      <div
+        className={`h-px w-full bg-linear-to-r ${project.gradient} ${
+          isArchived ? 'opacity-35 grayscale' : ''
+        }`}
+      />
 
       <div className={v.body}>
-        <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <ProjectBadge project={project} />
-              <ProjectStatusDot status={project.status} />
+        <div className={preview ? 'grid grid-cols-1 lg:grid-cols-12 gap-7 items-center' : 'space-y-5'}>
+          <div className={preview ? 'lg:col-span-7 space-y-5' : 'space-y-5'}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <ProjectBadge project={project} />
+                <ProjectStatusDot status={project.status} maintenance={project.maintenance} />
+                {effectiveRelease && !isArchived && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-500/[0.08] px-2.5 py-0.5 font-mono text-[10px] tracking-wider text-amber-300/90">
+                    <FiTag className="h-2.5 w-2.5" />
+                    {effectiveRelease.tagName}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] font-mono tabular-nums text-zinc-600 uppercase tracking-widest shrink-0">
+                {project.year}
+              </span>
             </div>
-            <span className="text-[10px] font-mono tabular-nums text-zinc-600 uppercase tracking-widest shrink-0">
-              {project.year}
-            </span>
+
+            <div>
+              <Title className={`${v.title} ${isArchived ? 'text-zinc-200' : ''}`}>
+                {project.title}
+              </Title>
+              <p className={v.subtitle}>{project.subtitle}</p>
+            </div>
+
+            <p className={`${v.description} ${isArchived ? 'text-zinc-500' : ''}`}>
+              {project.description}
+            </p>
           </div>
 
-          <div>
-            <Title className={v.title}>{project.title}</Title>
-            <p className={v.subtitle}>{project.subtitle}</p>
-          </div>
-
-          <p className={v.description}>{project.description}</p>
+          {preview && preview.type === 'image' && (
+            <div className="lg:col-span-5">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/[0.09] bg-zinc-950 shadow-2xl shadow-black/50 transition-transform duration-500 group-hover:scale-[1.015]">
+                <Image
+                  src={preview.src}
+                  alt={preview.title}
+                  fill
+                  sizes="(max-width: 1024px) 90vw, 380px"
+                  className="object-cover object-top"
+                  unoptimized
+                />
+                {project.showcase && project.showcase.length > 1 && (
+                  <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full border border-white/12 bg-zinc-950/80 px-2.5 py-0.5 font-mono text-[10px] text-zinc-300 backdrop-blur-md">
+                    <FiImage className="h-2.5 w-2.5" />
+                    {project.showcase.length} 张预览
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-4 pt-1">
@@ -77,14 +124,23 @@ export function ProjectCard({
               newTabOnlyForHttp={variant === 'grid'}
             />
 
-            {project.action === 'open-ai-pet' && (
+            {project.action === 'open-ai-pet' ? (
               <Link
-                href={`/chat?q=${encodeURIComponent('介绍一下你和这个主站的整体架构')}`}
+                href={`/chat?q=${encodeURIComponent(project.askPrompt)}`}
                 onClick={e => e.stopPropagation()}
                 className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-500/10 px-3 py-1 text-[11px] font-mono text-blue-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/20"
               >
                 <FiMessageCircle className="h-3 w-3" />
                 进入青砚
+              </Link>
+            ) : (
+              <Link
+                href={`/chat?q=${encodeURIComponent(project.askPrompt)}`}
+                onClick={e => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 transition-colors hover:text-zinc-200"
+              >
+                <FiMessageCircle className="h-3 w-3" />
+                问青砚
               </Link>
             )}
           </div>

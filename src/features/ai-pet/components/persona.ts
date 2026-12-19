@@ -30,15 +30,15 @@ export const PROMPT_SUGGESTIONS: PromptSuggestion[] = [
     prompt: '简单介绍一下你自己和郭金波',
   },
   {
+    category: 'OPEN SOURCE',
+    prompt: '金丝楠音乐最近更新了什么？有什么亮点？',
+  },
+  {
     category: 'PROJECTS',
-    prompt: '最近在做哪些项目和独立模块？',
+    prompt: '目前哪些项目还在维护，哪些已经归档不再维护了？',
   },
   {
     category: 'ARCHITECTURE',
-    prompt: '介绍一下这个主站和青砚的架构',
-  },
-  {
-    category: 'EXPERIENCE',
-    prompt: '聊聊万境千寻和语核科技的实习经历',
+    prompt: '介绍一下这个主站和青砚的全链路架构',
   },
 ]

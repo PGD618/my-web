@@ -38,6 +38,11 @@ const privateAreaHeaders = [
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
 ]
 
+const publicApiHeaders = [
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+]
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -52,8 +57,16 @@ const nextConfig = {
         headers: privateAreaHeaders,
       },
       {
-        source: '/api/:path*',
+        source: '/api/admin/:path*',
         headers: privateAreaHeaders,
+      },
+      {
+        source: '/api/chat',
+        headers: privateAreaHeaders,
+      },
+      {
+        source: '/api/projects/:path*',
+        headers: publicApiHeaders,
       },
     ]
   },

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getProjectById } from '@/data/projects'
 import { PERSONA } from './persona'
 import { createSSEParser } from './parseSSE'
 import type { ChatMessage as Message } from './types'
@@ -17,13 +18,22 @@ function loadStoredMessages(): Message[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (m): m is Message =>
-        Boolean(m) &&
-        (m.role === 'user' || m.role === 'assistant') &&
-        typeof m.content === 'string' &&
-        m.content.length > 0
-    )
+    return parsed
+      .filter(
+        (m): m is Message =>
+          Boolean(m) &&
+          (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string' &&
+          m.content.length > 0
+      )
+      .map(m => ({
+        role: m.role,
+        content: m.content,
+        timestamp: typeof m.timestamp === 'string' ? m.timestamp : undefined,
+        projectIds: Array.isArray(m.projectIds)
+          ? m.projectIds.filter((id): id is string => typeof id === 'string' && Boolean(getProjectById(id)))
+          : undefined,
+      }))
   } catch {
     return []
   }
@@ -114,6 +124,17 @@ export function useChatStream() {
     })
   }, [])
 
+  const updateAssistantProjects = useCallback((projectIds: string[]) => {
+    setMessages(prev => {
+      if (prev.length === 0) return prev
+      const next = [...prev]
+      const last = next[next.length - 1]
+      if (last.role !== 'assistant') return prev
+      next[next.length - 1] = { ...last, projectIds }
+      return next
+    })
+  }, [])
+
   const startDrainLoop = useCallback(() => {
     if (rafRef.current !== null) return
 
@@ -186,10 +207,16 @@ export function useChatStream() {
       abortRef.current = controller
 
       try {
+        const outboundMessages = nextHistory.map(({ role, content, timestamp }) => ({
+          role,
+          content,
+          ...(timestamp ? { timestamp } : {}),
+        }))
+
         const response = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: nextHistory }),
+          body: JSON.stringify({ messages: outboundMessages }),
           signal: controller.signal,
         })
 
@@ -211,6 +238,7 @@ export function useChatStream() {
               status?: string
               content?: string
               error?: string
+              projects?: unknown
             }
             if (typeof parsed.error === 'string' && parsed.error) {
               streamError = parsed.error
@@ -224,6 +252,14 @@ export function useChatStream() {
             if (typeof parsed.content === 'string' && parsed.content) {
               pendingCharsRef.current.push(...Array.from(parsed.content))
               startDrainLoop()
+            }
+            if (Array.isArray(parsed.projects)) {
+              const validIds = parsed.projects.filter(
+                (id): id is string => typeof id === 'string' && Boolean(getProjectById(id))
+              )
+              if (validIds.length > 0) {
+                updateAssistantProjects(validIds.slice(0, 3))
+              }
             }
           } catch (e) {
             console.warn('Failed to parse SSE payload:', e)
@@ -292,7 +328,7 @@ export function useChatStream() {
         setStreamStage('idle')
       }
     },
-    [startDrainLoop, stopDrainLoop, updateAssistantContent]
+    [startDrainLoop, stopDrainLoop, updateAssistantContent, updateAssistantProjects]
   )
 
   const send = useCallback(

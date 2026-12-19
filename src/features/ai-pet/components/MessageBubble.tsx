@@ -1,8 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { FiCheck, FiCopy, FiRefreshCw } from 'react-icons/fi'
+import { FiArrowUpRight, FiCheck, FiCopy, FiRefreshCw } from 'react-icons/fi'
+import { getProjectById, type Project } from '@/data/projects'
+import { ProjectStatusDot } from '@/features/projects/components/ProjectBadge'
+import { EASE_OUT } from '@/shared/motion/motion'
 import { MarkdownContent } from './MarkdownContent'
 import { PERSONA } from './persona'
 import { QingyanAvatar } from './QingyanAvatar'
@@ -87,6 +92,11 @@ export function MessageBubble({
   }
 
   const waitingFirstChar = isStreaming && !message.content
+  const linkedProjects: Project[] = !isStreaming
+    ? (message.projectIds ?? [])
+        .map(id => getProjectById(id))
+        .filter((p): p is Project => Boolean(p))
+    : []
 
   return (
     <motion.article
@@ -117,6 +127,65 @@ export function MessageBubble({
           <ThinkingIndicator stage={streamStage} />
         ) : (
           <MarkdownContent content={message.content} isStreaming={isStreaming} />
+        )}
+
+        {/* 全链路站内项目直达卡片：青砚聊到具体项目时自动呈现，点一下直达详情页 */}
+        {linkedProjects.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: EASE_OUT }}
+            className={`pt-2 grid gap-2.5 ${
+              linkedProjects.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 max-w-md'
+            }`}
+          >
+            {linkedProjects.map(project => {
+              const thumb = project.showcase?.[0]
+              const isArchived = project.maintenance === 'archived'
+              return (
+                <Link
+                  key={project.id}
+                  href={`/projects?id=${encodeURIComponent(project.id)}`}
+                  className="group/card relative overflow-hidden rounded-2xl border border-white/[0.08] bg-zinc-900/55 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/18 hover:bg-zinc-900/85"
+                >
+                  <div
+                    className={`h-px w-full bg-linear-to-r ${project.gradient} ${
+                      isArchived ? 'opacity-35 grayscale' : ''
+                    }`}
+                  />
+                  <div className="flex items-center gap-3.5 p-3.5">
+                    {thumb && thumb.type === 'image' && (
+                      <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-white/[0.08] bg-zinc-950">
+                        <Image
+                          src={thumb.src}
+                          alt={project.title}
+                          fill
+                          sizes="64px"
+                          className="object-cover object-top"
+                          unoptimized
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-xs font-semibold tracking-tight text-zinc-100 group-hover/card:text-white">
+                          {project.title}
+                        </span>
+                        <ProjectStatusDot
+                          status={project.status}
+                          maintenance={project.maintenance}
+                        />
+                      </div>
+                      <p className="mt-0.5 truncate font-mono text-[10px] text-zinc-500">
+                        {project.subtitle}
+                      </p>
+                    </div>
+                    <FiArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition-all group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5 group-hover/card:text-white" />
+                  </div>
+                </Link>
+              )
+            })}
+          </motion.div>
         )}
 
         {/* 底部极简操作栏：完成后常显最后一条、历史条 hover 显现 */}
