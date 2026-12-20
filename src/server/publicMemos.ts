@@ -67,6 +67,23 @@ function sanitizeImageUrl(raw: string | undefined, baseUrl: string): string | nu
       const resolved = new URL(trimmed, `${baseUrl}/`)
       const baseOrigin = new URL(baseUrl).origin
       if (resolved.origin !== baseOrigin) return null
+      if (!RELATIVE_MEMOS_FILE_RE.test(resolved.pathname)) return null
+
+      // 解码并校验规范化后的路径，拦截 %2e%2e / %2f / %5c 等编码形式路径穿越
+      const decodedPathname = decodeURIComponent(resolved.pathname)
+      if (
+        /[\u0000-\u001f\u007f]/.test(decodedPathname) ||
+        decodedPathname.includes('\\') ||
+        decodedPathname.includes('..') ||
+        !/^\/(?:file|o\/r)\/(?:attachments|resources)\/[A-Za-z0-9_-]+(?:\/|$)/.test(decodedPathname)
+      ) {
+        return null
+      }
+      const decodedSegments = decodedPathname.split('/').filter(Boolean)
+      if (decodedSegments.some(seg => seg === '.' || seg === '..')) {
+        return null
+      }
+
       return resolved.toString()
     } catch {
       return null

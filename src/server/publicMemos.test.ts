@@ -226,6 +226,47 @@ describe('getPublicMemos', () => {
     expect(res.items[0].images).toHaveLength(1)
   })
 
+  it('拦截编码路径穿越（%2e%2e / %2E%2E / %2f / 非法编码），仅放行合法相对附件路径', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          memos: [
+            {
+              name: 'memos/traversal-check',
+              content: [
+                '安全测试',
+                '![ok](/file/attachments/validUid_1/photo%201.jpg)',
+                '![enc1](/file/attachments/validUid_1/%2e%2e/%2e%2e/secret.jpg)',
+                '![enc2](/file/attachments/validUid_1/%2E%2E%2Fsecret.jpg)',
+                '![enc3](/file/attachments/validUid_1/%2e%2e%5csecret.jpg)',
+                '![badpct](/file/attachments/validUid_1/%E0%A4%A.jpg)',
+              ].join('\n'),
+              visibility: 'PUBLIC',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+
+    const res = await getPublicMemos(
+      { PUBLIC_MEMOS_URL: 'https://memos.pgdream.cn' },
+      fetchMock as unknown as typeof fetch
+    )
+
+    expect(res.configured).toBe(true)
+    expect(res.items).toHaveLength(1)
+    expect(res.items[0].images).toEqual([
+      {
+        id: 'memos/traversal-check-md-img-0',
+        url: 'https://memos.pgdream.cn/file/attachments/validUid_1/photo%201.jpg',
+        thumbnailUrl:
+          'https://memos.pgdream.cn/file/attachments/validUid_1/photo%201.jpg?thumbnail=true',
+        alt: 'ok',
+      },
+    ])
+  })
+
   it('上游不可达或返回错误状态时优雅降级为空列表', async () => {
     const failFetch = vi.fn().mockRejectedValue(new Error('network down'))
     const res1 = await getPublicMemos(
