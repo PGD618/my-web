@@ -1,7 +1,9 @@
 'use client'
 
 import { Fragment, useState } from 'react'
+import Link from 'next/link'
 import { FiCheck, FiCopy } from 'react-icons/fi'
+import { sanitizePublicInternalHref } from '@/data/siteRoutes'
 import { parseInlineTokens, parseMarkdownBlocks } from './markdown'
 
 function InlineText({ text }: { text: string }) {
@@ -38,13 +40,27 @@ function InlineText({ text }: { text: string }) {
                     </em>
                   )
                 case 'link': {
-                  const external = !tok.href.startsWith('/')
+                  if (tok.href.startsWith('/')) {
+                    const safeInternal = sanitizePublicInternalHref(tok.href)
+                    if (!safeInternal) {
+                      return <Fragment key={i}>{tok.text}</Fragment>
+                    }
+                    return (
+                      <Link
+                        key={i}
+                        href={safeInternal}
+                        className="text-zinc-100 underline decoration-zinc-600 underline-offset-4 transition-colors hover:decoration-white"
+                      >
+                        {tok.text}
+                      </Link>
+                    )
+                  }
                   return (
                     <a
                       key={i}
                       href={tok.href}
-                      target={external ? '_blank' : undefined}
-                      rel={external ? 'noopener noreferrer' : undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="text-zinc-100 underline decoration-zinc-600 underline-offset-4 transition-colors hover:decoration-white"
                     >
                       {tok.text}

@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getProjectById } from '@/data/projects'
+import { sanitizeNavigationItems } from '@/data/siteRoutes'
 import { PERSONA } from './persona'
 import { createSSEParser, parseSSEEvents } from './parseSSE'
-import type { ChatMessage as Message, ToolCallState, ToolCallStatus } from './types'
+import type {
+  ChatMessage as Message,
+  SiteNavigationItem,
+  ToolCallState,
+  ToolCallStatus,
+} from './types'
 
 export type StreamStage = 'idle' | 'retrieving' | 'thinking' | 'streaming'
 
@@ -97,20 +103,24 @@ function loadStoredMessages(): Message[] {
           typeof m.content === 'string' &&
           m.content.length > 0
       )
-      .map(m => ({
-        role: m.role,
-        content: m.content,
-        timestamp:
-          typeof m.timestamp === 'string' && ISO_8601_RE.test(m.timestamp)
-            ? m.timestamp
+      .map(m => {
+        const safeNavigations = sanitizeNavigationItems(m.navigations)
+        return {
+          role: m.role,
+          content: m.content,
+          timestamp:
+            typeof m.timestamp === 'string' && ISO_8601_RE.test(m.timestamp)
+              ? m.timestamp
+              : undefined,
+          projectIds: Array.isArray(m.projectIds)
+            ? m.projectIds.filter(
+                (id): id is string => typeof id === 'string' && Boolean(getProjectById(id))
+              )
             : undefined,
-        projectIds: Array.isArray(m.projectIds)
-          ? m.projectIds.filter(
-              (id): id is string => typeof id === 'string' && Boolean(getProjectById(id))
-            )
-          : undefined,
-        toolCalls: sanitizeStoredToolCalls(m.toolCalls),
-      }))
+          navigations: safeNavigations.length > 0 ? safeNavigations : undefined,
+          toolCalls: sanitizeStoredToolCalls(m.toolCalls),
+        }
+      })
   } catch {
     return []
   }
@@ -269,6 +279,19 @@ export function useChatStream() {
       const last = next[next.length - 1]
       if (last.role !== 'assistant') return prev
       next[next.length - 1] = { ...last, projectIds }
+      return next
+    })
+  }, [])
+
+  const updateAssistantNavigations = useCallback((navigations: SiteNavigationItem[]) => {
+    const safeItems = sanitizeNavigationItems(navigations)
+    if (safeItems.length === 0) return
+    setMessages(prev => {
+      if (prev.length === 0) return prev
+      const next = [...prev]
+      const last = next[next.length - 1]
+      if (last.role !== 'assistant') return prev
+      next[next.length - 1] = { ...last, navigations: safeItems }
       return next
     })
   }, [])
@@ -533,6 +556,13 @@ export function useChatStream() {
                 }
                 break
               }
+              case 'navigations': {
+                const validItems = sanitizeNavigationItems(event.items)
+                if (validItems.length > 0) {
+                  updateAssistantNavigations(validItems)
+                }
+                break
+              }
               case 'done':
                 break
             }
@@ -621,6 +651,7 @@ export function useChatStream() {
       startDrainLoop,
       stopDrainLoop,
       updateAssistantContent,
+      updateAssistantNavigations,
       updateAssistantProjects,
       upsertAssistantToolCall,
     ]

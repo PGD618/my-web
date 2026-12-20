@@ -4,8 +4,26 @@ import { memo, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { FiArrowUpRight, FiCheck, FiCopy, FiRefreshCw } from 'react-icons/fi'
+import {
+  FiArrowUpRight,
+  FiCheck,
+  FiClock,
+  FiCompass,
+  FiCopy,
+  FiFeather,
+  FiHome,
+  FiLayers,
+  FiMessageSquare,
+  FiRefreshCw,
+  FiUser,
+} from 'react-icons/fi'
+import type { IconType } from 'react-icons'
 import { getProjectById, type Project } from '@/data/projects'
+import {
+  extractBasePublicRoutePath,
+  sanitizeNavigationItems,
+  type PublicRoutePath,
+} from '@/data/siteRoutes'
 import { ProjectStatusDot } from '@/features/projects/components/ProjectBadge'
 import { EASE_OUT } from '@/shared/motion/motion'
 import { MarkdownContent } from './MarkdownContent'
@@ -23,6 +41,15 @@ interface MessageBubbleProps {
   isCopied: boolean
   onCopy: (idx: number, content: string) => void
   onRegenerate?: () => void
+}
+
+const NAV_ROUTE_ICONS: Record<PublicRoutePath, IconType> = {
+  '/': FiHome,
+  '/projects': FiLayers,
+  '/notes': FiFeather,
+  '/experience': FiClock,
+  '/about': FiUser,
+  '/chat': FiMessageSquare,
 }
 
 function ThinkingIndicator({ stage }: { stage: StreamStage }) {
@@ -96,6 +123,15 @@ export const MessageBubble = memo(function MessageBubble({
     ? (message.projectIds ?? [])
         .map(id => getProjectById(id))
         .filter((p): p is Project => Boolean(p))
+    : []
+  const linkedProjectPaths = new Set(
+    linkedProjects.map(project => `/projects?id=${encodeURIComponent(project.id)}`)
+  )
+  // 渲染前强制走公开路由白名单二次校验，不合法条目静默丢弃；并避免与已展示的项目详情卡完全重复
+  const safeNavigations = !isStreaming
+    ? sanitizeNavigationItems(message.navigations).filter(
+        item => !linkedProjectPaths.has(item.path)
+      )
     : []
 
   return (
@@ -217,6 +253,61 @@ export const MessageBubble = memo(function MessageBubble({
               )
             })}
           </motion.div>
+        )}
+
+        {/* 站内向导跳转提示卡：仅放行经公开路由白名单二次校验的条目，点击走 Next.js Link 无刷新跳转 */}
+        {safeNavigations.length > 0 && (
+          <motion.nav
+            aria-label="站内向导推荐"
+            initial={{ opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, ease: EASE_OUT }}
+            className="pt-2 space-y-1.5"
+          >
+            <div className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">
+              <FiCompass className="h-3 w-3 text-zinc-500" aria-hidden="true" />
+              <span>站内直达</span>
+            </div>
+            <div
+              className={`grid gap-2 ${
+                safeNavigations.length > 1
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1 max-w-sm'
+              }`}
+            >
+              {safeNavigations.map(nav => {
+                const basePath = extractBasePublicRoutePath(nav.path)
+                const RouteIcon = basePath ? NAV_ROUTE_ICONS[basePath] : FiCompass
+                return (
+                  <Link
+                    key={nav.path}
+                    href={nav.path}
+                    className="group/nav flex items-center gap-3 rounded-xl border border-white/[0.08] bg-zinc-900/50 px-3.5 py-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/18 hover:bg-zinc-900/80"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-zinc-400 transition-colors group-hover/nav:border-white/15 group-hover/nav:text-zinc-100"
+                    >
+                      <RouteIcon className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-xs font-medium tracking-tight text-zinc-200 group-hover/nav:text-white">
+                          {nav.label}
+                        </span>
+                      </div>
+                      {nav.reason && (
+                        <p className="mt-0.5 truncate text-[11px] font-light text-zinc-500 group-hover/nav:text-zinc-400">
+                          {nav.reason}
+                        </p>
+                      )}
+                    </div>
+                    <FiArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition-all group-hover/nav:translate-x-0.5 group-hover/nav:-translate-y-0.5 group-hover/nav:text-zinc-100" />
+                  </Link>
+                )
+              })}
+            </div>
+          </motion.nav>
         )}
 
         {/* 底部极简操作栏：完成后常显最后一条、历史条 hover 显现 */}

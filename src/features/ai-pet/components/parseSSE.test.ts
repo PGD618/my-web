@@ -149,4 +149,57 @@ describe('parseSSEEvent / parseSSEEvents', () => {
     expect(parseSSEEvent('[DONE]')).toEqual({ type: 'done' })
     expect(parseSSEEvents('not-json')).toEqual([])
   })
+
+  it('正确解析 type="navigations" 与直接带 navigations 数组的站内向导事件，并过滤非法路径与限流 3 条', () => {
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          type: 'navigations',
+          items: [
+            { path: '/admin', label: '后台入口', reason: '应被静默丢弃' },
+            { path: '/api/site/context', label: '接口', reason: '应被静默丢弃' },
+            { path: '/notes', label: '查看片羽随记', reason: '浏览最新公开随记' },
+            { path: '/projects#golden-nanmu-music', label: '金丝楠音乐', reason: '直达作品卡片' },
+            { path: '/experience', label: '履历时间线' },
+            { path: '/about', label: '超出第 4 条应截断' },
+          ],
+        })
+      )
+    ).toEqual({
+      type: 'navigations',
+      items: [
+        { path: '/notes', label: '查看片羽随记', reason: '浏览最新公开随记' },
+        { path: '/projects#golden-nanmu-music', label: '金丝楠音乐', reason: '直达作品卡片' },
+        { path: '/experience', label: '履历时间线' },
+      ],
+    })
+
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          navigations: [
+            { path: '//evil.example', label: '开放跳转' },
+            { path: '/about', label: '关于我', reason: '查看个人简介与联系方式' },
+          ],
+        })
+      )
+    ).toEqual({
+      type: 'navigations',
+      items: [{ path: '/about', label: '关于我', reason: '查看个人简介与联系方式' }],
+    })
+
+    // 全部非法时静默丢弃，不产生 navigations 事件
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          type: 'navigations',
+          items: [
+            { path: '/admin/memories', label: '记忆库' },
+            { path: 'javascript:alert(1)', label: 'XSS' },
+            { path: '/unknown-page', label: '未知页' },
+          ],
+        })
+      )
+    ).toBeNull()
+  })
 })

@@ -1,3 +1,5 @@
+import { sanitizePublicInternalHref } from '@/data/siteRoutes'
+
 /**
  * 轻量、流式友好的纯数据结构 Markdown 解析器（零依赖、无 dangerouslySetInnerHTML）。
  * 覆盖对话场景常见语法：标题、段落、无序/有序列表、引用、分割线、围栏代码块（含流式未闭合）、
@@ -24,7 +26,7 @@ export function isSafeUrl(href: string): boolean {
   const trimmed = href.trim()
   if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return false
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//') && !trimmed.startsWith('/\\') && !trimmed.includes('\\')
+    return sanitizePublicInternalHref(trimmed) !== null
   }
   try {
     const parsed = new URL(trimmed)
@@ -161,8 +163,16 @@ export function parseInlineTokens(text: string): InlineToken[] {
     if (match[1]) {
       tokens.push({ type: 'code', text: match[1].slice(1, -1) })
     } else if (match[2] && match[3] && match[4]) {
-      if (isSafeUrl(match[4])) {
-        tokens.push({ type: 'link', text: match[3], href: match[4] })
+      const rawHref = match[4].trim()
+      if (rawHref.startsWith('/')) {
+        const safeInternal = sanitizePublicInternalHref(rawHref)
+        if (safeInternal) {
+          tokens.push({ type: 'link', text: match[3], href: safeInternal })
+        } else {
+          tokens.push({ type: 'text', text: match[3] })
+        }
+      } else if (isSafeUrl(rawHref)) {
+        tokens.push({ type: 'link', text: match[3], href: rawHref })
       } else {
         tokens.push({ type: 'text', text: match[3] })
       }

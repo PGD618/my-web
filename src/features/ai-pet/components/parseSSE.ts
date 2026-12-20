@@ -1,4 +1,5 @@
-import type { ToolCallState, ToolCallStatus } from './types'
+import { sanitizeNavigationItems } from '@/data/siteRoutes'
+import type { SiteNavigationItem, ToolCallState, ToolCallStatus } from './types'
 
 /**
  * SSE 流的增量解析：把 reader.read() 读到的字节块转成一条条 `data:` 负载。
@@ -21,6 +22,7 @@ export type SSEEvent =
   | { type: 'status'; status: string }
   | { type: 'tool'; tool: ToolCallStatus }
   | { type: 'projects'; projects: string[] }
+  | { type: 'navigations'; items: SiteNavigationItem[] }
   | { type: 'error'; error: string }
   | { type: 'done' }
 
@@ -123,6 +125,22 @@ export function parseSSEEvents(raw: string): SSEEvent[] {
     )
     if (projectIds.length > 0) {
       events.push({ type: 'projects', projects: projectIds })
+    }
+  }
+
+  // 兼容两种站内向导事件协议：
+  // 1) { "type": "navigations", "items": [...] }
+  // 2) { "navigations": [...] }
+  const rawNavigations =
+    obj.type === 'navigations' && Array.isArray(obj.items)
+      ? obj.items
+      : Array.isArray(obj.navigations)
+        ? obj.navigations
+        : null
+  if (rawNavigations) {
+    const items = sanitizeNavigationItems(rawNavigations)
+    if (items.length > 0) {
+      events.push({ type: 'navigations', items })
     }
   }
 

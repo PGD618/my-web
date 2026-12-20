@@ -178,13 +178,14 @@ export default function ProjectsPage({
               {featuredItems.length > 0 && (
                 <section className="space-y-5">
                   {featuredItems.map(p => (
-                    <ProjectCard
-                      key={p.id}
-                      project={p}
-                      variant="featured"
-                      release={releases[p.id]}
-                      onClick={() => handleCardClick(p)}
-                    />
+                    <div key={p.id} id={p.id} className="scroll-mt-8">
+                      <ProjectCard
+                        project={p}
+                        variant="featured"
+                        release={releases[p.id]}
+                        onClick={() => handleCardClick(p)}
+                      />
+                    </div>
                   ))}
                 </section>
               )}
@@ -203,13 +204,14 @@ export default function ProjectsPage({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {activeGridItems.map(p => (
-                      <ProjectCard
-                        key={p.id}
-                        project={p}
-                        variant="grid"
-                        release={releases[p.id]}
-                        onClick={() => handleCardClick(p)}
-                      />
+                      <div key={p.id} id={p.id} className="scroll-mt-8 h-full">
+                        <ProjectCard
+                          project={p}
+                          variant="grid"
+                          release={releases[p.id]}
+                          onClick={() => handleCardClick(p)}
+                        />
+                      </div>
                     ))}
                   </div>
                 </section>
@@ -227,13 +229,14 @@ export default function ProjectsPage({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {archivedGridItems.map(p => (
-                      <ProjectCard
-                        key={p.id}
-                        project={p}
-                        variant="grid"
-                        release={releases[p.id]}
-                        onClick={() => handleCardClick(p)}
-                      />
+                      <div key={p.id} id={p.id} className="scroll-mt-8 h-full">
+                        <ProjectCard
+                          project={p}
+                          variant="grid"
+                          release={releases[p.id]}
+                          onClick={() => handleCardClick(p)}
+                        />
+                      </div>
                     ))}
                   </div>
                 </section>

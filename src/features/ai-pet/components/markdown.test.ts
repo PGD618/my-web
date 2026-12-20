@@ -42,14 +42,34 @@ describe('parseInlineTokens & isSafeUrl', () => {
     ])
   })
 
-  it('拒绝 javascript: 等不安全链接协议与反斜杠开放跳转，降级为纯文本', () => {
+  it('拒绝 javascript: 等不安全链接协议、/admin 与 /api 路径及反斜杠开放跳转，降级为纯文本', () => {
     expect(isSafeUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeUrl('data:text/html,<script>alert(1)</script>')).toBe(false)
     expect(isSafeUrl('//evil.example')).toBe(false)
     expect(isSafeUrl('/\\evil.example')).toBe(false)
+    expect(isSafeUrl('/admin')).toBe(false)
+    expect(isSafeUrl('/admin/login')).toBe(false)
+    expect(isSafeUrl('/api/chat')).toBe(false)
+    expect(isSafeUrl('/api/site/context')).toBe(false)
+    expect(isSafeUrl('/unknown')).toBe(false)
+    expect(isSafeUrl('/projects/../admin')).toBe(false)
+
+    expect(isSafeUrl('/')).toBe(true)
     expect(isSafeUrl('/projects')).toBe(true)
+    expect(isSafeUrl('/projects#golden-nanmu-music')).toBe(true)
+    expect(isSafeUrl('/projects?id=golden-nanmu-music')).toBe(true)
+    expect(isSafeUrl('/notes')).toBe(true)
+    expect(isSafeUrl('/experience')).toBe(true)
+    expect(isSafeUrl('/about')).toBe(true)
+    expect(isSafeUrl('/chat')).toBe(true)
+
     expect(parseInlineTokens('[点我](javascript:alert(1))')).toEqual([
       { type: 'text', text: '点我' },
+    ])
+    expect(parseInlineTokens('[后台](/admin) 与 [随记](/notes)')).toEqual([
+      { type: 'text', text: '后台' },
+      { type: 'text', text: ' 与 ' },
+      { type: 'link', text: '随记', href: '/notes' },
     ])
   })
 })

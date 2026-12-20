@@ -72,6 +72,10 @@ const nextConfig = {
         source: '/api/projects/:path*',
         headers: publicApiHeaders,
       },
+      {
+        source: '/api/site/:path*',
+        headers: publicApiHeaders,
+      },
     ]
   },
 }
