@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  FiArrowUpRight,
   FiCheck,
   FiFeather,
   FiGlobe,
@@ -21,13 +22,20 @@ import type {
 } from '@/features/admin/types'
 
 const MAX_MEMO_LENGTH = 5000
+const DEFAULT_VISIBLE_MEMOS = 4
 
 function formatMemoTime(raw: string | null): string {
   const parsed = parseMemoryTimestamp(raw)
   return parsed?.fullLabel ?? '刚刚'
 }
 
-export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean } = {}) {
+export function MemosWidget({
+  initialConfigured,
+  externalUrl,
+}: {
+  initialConfigured?: boolean
+  externalUrl?: string | null
+} = {}) {
   const router = useRouter()
   const { setIsOwner } = useOwnerSession()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -38,6 +46,7 @@ export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean
   const [items, setItems] = useState<AdminMemoItem[]>([])
   const [loading, setLoading] = useState(initialConfigured !== false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
 
   const [draft, setDraft] = useState('')
   const [visibility, setVisibility] = useState<AdminMemoVisibility>('PRIVATE')
@@ -174,52 +183,51 @@ export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean
         <div>
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-zinc-400">
                 <FiFeather className="h-4 w-4" />
               </div>
-              <div>
-                <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
-                  Memos 随手记
-                </h3>
-                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
-                  Quick Capture &amp; Recent Feed
-                </p>
-              </div>
+              <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
+                Memos 随手记
+              </h3>
             </div>
-            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
-              Unconfigured
-            </span>
+            <span className="text-[11px] text-zinc-600">未配置</span>
           </div>
           <p className="text-xs font-light leading-relaxed text-zinc-500">
             在服务端配置 Memos 地址与个人访问令牌后，即可在控制台直接速记并浏览最近动态。
           </p>
         </div>
-        <p className="mt-4 w-fit rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
+        <p className="mt-4 w-fit rounded-lg border border-white/[0.06] bg-zinc-950/60 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
           配置 PRIVATE_MEMOS_URL 与 PRIVATE_MEMOS_TOKEN 后启用
         </p>
       </div>
     )
   }
 
+  const visibleItems = showAll ? items : items.slice(0, DEFAULT_VISIBLE_MEMOS)
+  const hasMore = items.length > DEFAULT_VISIBLE_MEMOS
+
   return (
     <SpotlightCard
-      glowColor="rgba(16, 185, 129, 0.1)"
-      className="h-full min-h-[340px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
+      glowColor="rgba(129, 140, 248, 0.08)"
+      className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
     >
-      <div id="quick-memo" className="flex flex-col gap-5">
+      <div id="quick-memo" className="flex h-full flex-col">
         {/* 顶部标题栏 */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-indigo-300/90">
               <FiFeather className="h-4 w-4" />
             </div>
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold tracking-wide text-white">
                 Memos 随手记
               </h3>
-              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
-                Quick Capture · Recent 8
-              </p>
+              {!loading && !loadError && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-zinc-500">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-400/80" />
+                  近 {items.length} 条
+                </span>
+              )}
             </div>
           </div>
 
@@ -234,44 +242,44 @@ export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean
           </button>
         </div>
 
-        {/* 快速记录输入区 */}
-        <div className="rounded-2xl border border-white/[0.08] bg-zinc-950/70 p-3.5 transition-colors focus-within:border-emerald-500/35">
+        {/* 快速记录输入区（克制单层，去掉内嵌胶囊套盒） */}
+        <div className="mt-5 rounded-xl border border-white/[0.07] bg-zinc-950/50 px-3.5 py-2.5 transition-colors focus-within:border-indigo-400/35">
           <textarea
             ref={textareaRef}
             value={draft}
             onChange={e => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
-            rows={3}
+            rows={2}
             maxLength={MAX_MEMO_LENGTH}
             placeholder="记一条灵感、工程进展或待办… 支持 #标签（⌘Enter 发送）"
             className="w-full resize-none bg-transparent text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
           />
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
-            <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-zinc-900/80 p-0.5">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+            <div className="inline-flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setVisibility('PRIVATE')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-mono transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
                   visibility === 'PRIVATE'
-                    ? 'bg-white/10 text-zinc-100'
+                    ? 'bg-white/[0.08] text-zinc-100'
                     : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
                 <FiLock className="h-2.5 w-2.5" />
-                PRIVATE
+                私密
               </button>
               <button
                 type="button"
                 onClick={() => setVisibility('PUBLIC')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-mono transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
                   visibility === 'PUBLIC'
-                    ? 'bg-emerald-500/20 text-emerald-300'
+                    ? 'bg-teal-500/15 text-teal-300'
                     : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
                 <FiGlobe className="h-2.5 w-2.5" />
-                PUBLIC
+                公开
               </button>
             </div>
 
@@ -282,7 +290,7 @@ export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean
                 </span>
               )}
               {justPosted && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+                <span className="inline-flex items-center gap-1 text-[11px] text-teal-300/90">
                   <FiCheck className="h-3 w-3" />
                   已记录
                 </span>
@@ -291,7 +299,7 @@ export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean
                 type="button"
                 onClick={() => void submitMemo()}
                 disabled={submitting || !draft.trim()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-medium text-emerald-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/25 bg-indigo-500/15 px-3 py-1 text-[11px] font-medium text-indigo-200 transition-colors hover:border-indigo-400/40 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <FiSend className="h-3 w-3" />
                 {submitting ? '写入中…' : '记录'}
@@ -300,65 +308,104 @@ export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean
           </div>
 
           {submitError && (
-            <p className="mt-2 text-[11px] text-amber-300/90">{submitError}</p>
+            <p className="mt-2 text-[11px] text-rose-300/90">{submitError}</p>
           )}
         </div>
 
-        {/* 最近随记列表 */}
+        {/* 最近随记列表（去盒化：极细分隔线 + hover 微弱底色） */}
         {loadError && (
-          <p className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-[11px] text-amber-300/90">
+          <p className="mt-4 rounded-xl border border-rose-400/20 bg-rose-500/[0.06] px-3 py-2 text-[11px] text-rose-300/90">
             {loadError}
           </p>
         )}
 
-        {loading && items.length === 0 ? (
-          <div className="space-y-2.5 py-2">
-            {[0, 1, 2].map(i => (
-              <div
-                key={i}
-                className="h-14 animate-pulse rounded-2xl border border-white/[0.04] bg-white/[0.02]"
-              />
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <p className="py-4 text-center text-xs font-light text-zinc-600">
-            暂无近期随记
-          </p>
-        ) : (
-          <ul className="divide-y divide-white/[0.05] rounded-2xl border border-white/[0.05] bg-zinc-950/45">
-            {items.map(memo => (
-              <li key={memo.name} className="px-4 py-3 transition-colors hover:bg-white/[0.02]">
-                <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs font-light leading-relaxed text-zinc-200">
-                  {memo.content}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] ${
-                        memo.visibility === 'PUBLIC'
-                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
-                          : 'border-white/[0.08] bg-white/[0.03] text-zinc-500'
-                      }`}
-                    >
-                      {memo.visibility}
-                    </span>
-                    {memo.tags.slice(0, 3).map(tag => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400"
-                      >
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="font-mono text-[10px] tabular-nums text-zinc-600">
-                    {formatMemoTime(memo.createTime)}
-                  </span>
+        <div className="mt-3 flex flex-1 flex-col">
+          {loading && items.length === 0 ? (
+            <div className="divide-y divide-white/[0.06]">
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} className="space-y-2 py-3.5">
+                  <div className="h-3 w-5/6 animate-pulse rounded bg-white/[0.05]" />
+                  <div className="h-2.5 w-1/3 animate-pulse rounded bg-white/[0.03]" />
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center py-8">
+              <p className="text-xs font-light text-zinc-600">暂无近期随记</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-white/[0.06]">
+              {visibleItems.map(memo => (
+                <li
+                  key={memo.name}
+                  className="-mx-2 px-2 py-3 transition-colors hover:bg-white/[0.025]"
+                >
+                  <p
+                    className={`${
+                      showAll ? 'line-clamp-3' : 'line-clamp-2'
+                    } whitespace-pre-wrap break-words text-[13px] font-light leading-relaxed text-zinc-200`}
+                  >
+                    {memo.content}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={
+                          memo.visibility === 'PUBLIC'
+                            ? 'text-teal-300/85'
+                            : 'text-zinc-500'
+                        }
+                      >
+                        {memo.visibility === 'PUBLIC' ? '公开' : '私密'}
+                      </span>
+                      {memo.tags.slice(0, 3).map(tag => (
+                        <span key={tag} className="text-indigo-300/75">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="font-mono tabular-nums text-zinc-600">
+                      {formatMemoTime(memo.createTime)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* 柔和底栏：平衡左右高度并提供展开/跳转入口 */}
+          {(hasMore || externalUrl || items.length > 0) && (
+            <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5 text-[11px] text-zinc-500">
+              <span className="font-mono tabular-nums text-zinc-500">
+                {hasMore && !showAll
+                  ? `已展示 ${visibleItems.length} / ${items.length} 条`
+                  : `共 ${items.length} 条近期随记`}
+              </span>
+              <div className="flex items-center gap-3">
+                {hasMore && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll(prev => !prev)}
+                    className="text-indigo-300/90 transition-colors hover:text-indigo-200"
+                  >
+                    {showAll ? '收起' : `查看全部 (${items.length})`}
+                  </button>
+                )}
+                {externalUrl && (
+                  <a
+                    href={externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-zinc-400 transition-colors hover:text-zinc-200"
+                  >
+                    <span>打开 Memos</span>
+                    <FiArrowUpRight className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </SpotlightCard>
   )

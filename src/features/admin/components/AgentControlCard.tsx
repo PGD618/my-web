@@ -11,21 +11,21 @@ import type { AgentStatusView, HealthState } from '@/features/admin/types'
 function HealthPill({ label, state }: { label: string; state: HealthState }) {
   const dotClass =
     state === 'healthy'
-      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+      ? 'bg-teal-400/85'
       : state === 'degraded'
-        ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]'
+        ? 'bg-rose-400/85'
         : 'bg-zinc-600'
 
   const textClass =
     state === 'healthy'
-      ? 'text-zinc-200 border-emerald-500/20 bg-emerald-500/[0.06]'
+      ? 'text-zinc-300 border-white/[0.08] bg-white/[0.02]'
       : state === 'degraded'
-        ? 'text-amber-200/90 border-amber-500/20 bg-amber-500/[0.06]'
-        : 'text-zinc-500 border-white/[0.07] bg-white/[0.02]'
+        ? 'text-rose-300/90 border-rose-400/20 bg-rose-500/[0.06]'
+        : 'text-zinc-500 border-white/[0.06] bg-white/[0.015]'
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-wider ${textClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-wide ${textClass}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
       {label}
@@ -190,53 +190,46 @@ export function AgentControlCard({
 
   return (
     <SpotlightCard
-      glowColor="rgba(59, 130, 246, 0.12)"
-      className="h-full min-h-[260px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
+      glowColor="rgba(129, 140, 248, 0.08)"
+      className="h-full min-h-[248px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
     >
       <div className="flex h-full flex-col justify-between gap-5">
         <div className="space-y-4">
           {/* 顶部栏 */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-blue-500/20 bg-blue-500/10 text-blue-400">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-indigo-300/90">
                 <FiCpu className="h-4 w-4" />
               </div>
-              <div>
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold tracking-wide text-white">
                   青砚运行态
                 </h3>
-                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
-                  Agent &amp; MCP Control
-                </p>
+                {loading && !status ? (
+                  <span className="text-[11px] text-zinc-500">检测中</span>
+                ) : status?.online ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-teal-300/85">
+                    <span className="h-1.5 w-1.5 rounded-full bg-teal-400/85" />
+                    在线
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
+                    <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />
+                    离线
+                  </span>
+                )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {loading && !status ? (
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-600">
-                  Checking
-                </span>
-              ) : status?.online ? (
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-400/90">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                  Online
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
-                  <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" />
-                  Offline
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => void loadStatus()}
-                disabled={loading}
-                aria-label="刷新 Agent 状态"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.02] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 disabled:opacity-50"
-              >
-                <FiRefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => void loadStatus()}
+              disabled={loading}
+              aria-label="刷新 Agent 状态"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.02] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 disabled:opacity-50"
+            >
+              <FiRefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
 
           {/* 核心存储健康胶囊 */}
@@ -246,49 +239,41 @@ export function AgentControlCard({
             <HealthPill label="MemOS" state={status?.memos ?? 'unknown'} />
           </div>
 
-          {/* 计数指标 */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-white/[0.06] bg-zinc-950/55 px-3.5 py-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                RAG 切片
-              </p>
-              <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-zinc-100">
+          {/* 计数指标带（细线分隔，去掉双层套盒） */}
+          <div className="grid grid-cols-2 divide-x divide-white/[0.06] border-y border-white/[0.06] py-3">
+            <div className="pr-4">
+              <p className="text-[11px] text-zinc-500">RAG 切片</p>
+              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-zinc-100">
                 {status?.ragChunks !== null && status?.ragChunks !== undefined
                   ? status.ragChunks.toLocaleString('zh-CN')
                   : '—'}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/[0.06] bg-zinc-950/55 px-3.5 py-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                MemOS 记忆
-              </p>
-              <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-zinc-100">
+            <div className="pl-4">
+              <p className="text-[11px] text-zinc-500">MemOS 记忆</p>
+              <p className="mt-1 font-mono text-base font-semibold tabular-nums text-zinc-100">
                 {displayedMemories !== null ? displayedMemories.toLocaleString('zh-CN') : '—'}
               </p>
             </div>
           </div>
 
           {/* MCP 工具服务状态 */}
-          <div className="space-y-1.5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
-              MCP Tool Servers
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-zinc-500">MCP 工具服务</span>
             <div className="flex flex-wrap items-center gap-1.5">
               {mcpList.map(server => (
                 <span
                   key={server.name}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-zinc-950/60 px-2.5 py-0.5 text-[11px] text-zinc-300"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.02] px-2.5 py-0.5 text-[11px] text-zinc-300"
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      server.connected
-                        ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]'
-                        : 'bg-zinc-600'
+                      server.connected ? 'bg-teal-400/85' : 'bg-zinc-600'
                     }`}
                   />
                   <span>{server.name}</span>
                   {typeof server.toolCount === 'number' && (
-                    <span className="font-mono text-[9px] text-zinc-500">
+                    <span className="font-mono text-[10px] tabular-nums text-zinc-500">
                       {server.toolCount}
                     </span>
                   )}
@@ -303,7 +288,7 @@ export function AgentControlCard({
         </div>
 
         {/* 一键同步知识库操作区 */}
-        <div className="space-y-2 border-t border-white/5 pt-4">
+        <div className="space-y-2 border-t border-white/[0.06] pt-4">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] font-light text-zinc-500">
               增量刷新文档与作品知识库
@@ -312,7 +297,7 @@ export function AgentControlCard({
               type="button"
               onClick={handleSync}
               disabled={isSyncing}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/15 px-3.5 py-1.5 text-xs font-medium text-blue-200 transition-colors hover:border-blue-400/50 hover:bg-blue-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-indigo-400/25 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-200 transition-colors hover:border-indigo-400/40 hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FiRefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>{isSyncing ? '同步中…' : '同步知识库'}</span>
@@ -320,13 +305,13 @@ export function AgentControlCard({
           </div>
 
           {syncNotice && (
-            <p className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300">
+            <p className="inline-flex items-center gap-1.5 text-[11px] text-teal-300/90">
               <FiCheck className="h-3 w-3" />
               <span>{syncNotice}</span>
             </p>
           )}
           {syncError && (
-            <p className="text-[11px] text-amber-300/90">{syncError}</p>
+            <p className="text-[11px] text-rose-300/90">{syncError}</p>
           )}
         </div>
       </div>
