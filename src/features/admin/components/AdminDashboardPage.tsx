@@ -13,6 +13,18 @@ export default async function AdminDashboardPage() {
   }
 
   const privateApps = getPrivateAppViews()
+  const memosConfigured = Boolean(
+    process.env.PRIVATE_MEMOS_URL?.trim() && process.env.PRIVATE_MEMOS_TOKEN?.trim()
+  )
+  const beecountConfigured = Boolean(
+    process.env.PRIVATE_BEECOUNT_URL?.trim() && process.env.PRIVATE_BEECOUNT_TOKEN?.trim()
+  )
 
-  return <AdminDashboardClient privateApps={privateApps} />
+  return (
+    <AdminDashboardClient
+      privateApps={privateApps}
+      memosConfigured={memosConfigured}
+      beecountConfigured={beecountConfigured}
+    />
+  )
 }

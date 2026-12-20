@@ -298,12 +298,14 @@ export default function HomePage({
                           {work.description}
                         </p>
                         {liveRelease?.summary && (
-                          <p className="line-clamp-1 rounded-xl border border-amber-400/15 bg-amber-500/[0.04] px-2.5 py-1.5 text-[11px] font-light text-zinc-400">
-                            <span className="mr-1.5 font-mono text-[10px] text-amber-300/90">
-                              {liveRelease.tagName}
+                          <div className="flex items-center gap-2 rounded-xl border border-amber-400/15 bg-amber-500/[0.04] px-2.5 py-1.5 text-[11px] font-light text-zinc-400">
+                            <span className="shrink-0 font-mono text-[10px] text-amber-300/90">
+                              更新
                             </span>
-                            {liveRelease.summary}
-                          </p>
+                            <span className="min-w-0 flex-1 truncate">
+                              {liveRelease.summary}
+                            </span>
+                          </div>
                         )}
                       </div>
 

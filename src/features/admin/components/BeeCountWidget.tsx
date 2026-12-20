@@ -34,12 +34,14 @@ function formatMoney(amount: number, currency = 'CNY', signed = false): string {
   return `${symbol}${formatted}`
 }
 
-export function BeeCountWidget() {
+export function BeeCountWidget({ initialConfigured }: { initialConfigured?: boolean } = {}) {
   const router = useRouter()
   const { setIsOwner } = useOwnerSession()
 
-  const [data, setData] = useState<BeeCountResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<BeeCountResponse | null>(
+    initialConfigured === false ? { configured: false } : null
+  )
+  const [loading, setLoading] = useState(initialConfigured !== false)
   const [error, setError] = useState<string | null>(null)
 
   const loadBeeCount = useCallback(async () => {
@@ -60,6 +62,9 @@ export function BeeCountWidget() {
   }, [router, setIsOwner])
 
   useEffect(() => {
+    if (initialConfigured === false) {
+      return
+    }
     let cancelled = false
     fetchAdminJson('/api/admin/beecount', router, () => setIsOwner(false))
       .then(result => {
@@ -80,33 +85,35 @@ export function BeeCountWidget() {
     return () => {
       cancelled = true
     }
-  }, [router, setIsOwner])
+  }, [initialConfigured, router, setIsOwner])
 
   if (data && !data.configured) {
     return (
-      <div className="rounded-[28px] border border-dashed border-white/10 bg-zinc-900/25 p-6 backdrop-blur-md">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-400">
-              <FiCreditCard className="h-4 w-4" />
+      <div className="flex h-full flex-col justify-between rounded-[28px] border border-dashed border-white/10 bg-zinc-900/25 p-6 backdrop-blur-md">
+        <div>
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-400">
+                <FiCreditCard className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
+                  BeeCount 账务雷达
+                </h3>
+                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
+                  Monthly Pulse &amp; Asset Allocation
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
-                BeeCount 账务雷达
-              </h3>
-              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
-                Monthly Pulse &amp; Asset Allocation
-              </p>
-            </div>
+            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
+              Unconfigured
+            </span>
           </div>
-          <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
-            Unconfigured
-          </span>
+          <p className="text-xs font-light leading-relaxed text-zinc-500">
+            在服务端配置 BeeCount 地址与只读 API 令牌（api:read）后，即可实时呈现本月收支、净资产与资产配置偏离度。
+          </p>
         </div>
-        <p className="text-xs font-light leading-relaxed text-zinc-500">
-          在服务端配置 BeeCount 地址与只读 API 令牌（api:read）后，即可实时呈现本月收支、净资产与资产配置偏离度。
-        </p>
-        <p className="mt-4 inline-block rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
+        <p className="mt-4 w-fit rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
           配置 PRIVATE_BEECOUNT_URL 与 PRIVATE_BEECOUNT_TOKEN 后启用
         </p>
       </div>
@@ -122,7 +129,7 @@ export function BeeCountWidget() {
   return (
     <SpotlightCard
       glowColor="rgba(245, 158, 11, 0.1)"
-      className="rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl"
+      className="h-full min-h-[340px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
     >
       <div className="flex flex-col gap-5">
         {/* 头部 */}

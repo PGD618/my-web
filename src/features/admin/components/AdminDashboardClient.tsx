@@ -103,8 +103,12 @@ function StatusPill({ status }: { status?: PrivateAppStatus }) {
 
 export function AdminDashboardClient({
   privateApps,
+  memosConfigured = false,
+  beecountConfigured = false,
 }: {
   privateApps: PrivateAppView[]
+  memosConfigured?: boolean
+  beecountConfigured?: boolean
 }) {
   const [memoryCount, setMemoryCount] = useState<number | undefined>(undefined)
   const [appProbes, setAppProbes] = useState<Record<string, PrivateAppProbeResult>>({})
@@ -158,9 +162,9 @@ export function AdminDashboardClient({
       <div className="studio-grid pointer-events-none fixed inset-0 opacity-40 z-0" />
 
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: EASE_OUT }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2, ease: EASE_OUT }}
         className="relative z-10 mx-auto max-w-5xl space-y-12"
       >
         {/* ═══ 顶部栏 ═══ */}
@@ -196,10 +200,10 @@ export function AdminDashboardClient({
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <MemosWidget />
+              <MemosWidget initialConfigured={memosConfigured} />
             </div>
             <div className="lg:col-span-7">
-              <BeeCountWidget />
+              <BeeCountWidget initialConfigured={beecountConfigured} />
             </div>
           </div>
         </section>
@@ -216,7 +220,7 @@ export function AdminDashboardClient({
             <Link href="/admin/memories" className="group block">
               <SpotlightCard
                 glowColor="rgba(59, 130, 246, 0.12)"
-                className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/70"
+                className="h-full min-h-[260px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md transition-colors duration-300 hover:border-white/15 hover:bg-zinc-900/70"
               >
                 <div className="flex h-full flex-col justify-between">
                   <div>
@@ -308,7 +312,7 @@ export function AdminDashboardClient({
                 >
                   <SpotlightCard
                     glowColor={accent.glow}
-                    className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/70"
+                    className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md transition-colors duration-300 hover:border-white/15 hover:bg-zinc-900/70"
                   >
                     <div className="flex h-full flex-col justify-between">
                       <div>

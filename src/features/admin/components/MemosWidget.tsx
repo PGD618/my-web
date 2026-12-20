@@ -27,14 +27,16 @@ function formatMemoTime(raw: string | null): string {
   return parsed?.fullLabel ?? '刚刚'
 }
 
-export function MemosWidget() {
+export function MemosWidget({ initialConfigured }: { initialConfigured?: boolean } = {}) {
   const router = useRouter()
   const { setIsOwner } = useOwnerSession()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  const [configured, setConfigured] = useState<boolean | null>(null)
+  const [configured, setConfigured] = useState<boolean | null>(
+    initialConfigured !== undefined ? initialConfigured : null
+  )
   const [items, setItems] = useState<AdminMemoItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(initialConfigured !== false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [draft, setDraft] = useState('')
@@ -66,6 +68,9 @@ export function MemosWidget() {
   }, [router, setIsOwner])
 
   useEffect(() => {
+    if (initialConfigured === false) {
+      return
+    }
     let cancelled = false
     fetchAdminJson('/api/admin/memos', router, () => setIsOwner(false))
       .then(result => {
@@ -92,7 +97,7 @@ export function MemosWidget() {
     return () => {
       cancelled = true
     }
-  }, [router, setIsOwner])
+  }, [initialConfigured, router, setIsOwner])
 
   // 支持从 ⌘K 命令面板跳转到 /admin#quick-memo 自动滚动并聚焦输入框
   useEffect(() => {
@@ -164,30 +169,32 @@ export function MemosWidget() {
     return (
       <div
         id="quick-memo"
-        className="rounded-[28px] border border-dashed border-white/10 bg-zinc-900/25 p-6 backdrop-blur-md"
+        className="flex h-full flex-col justify-between rounded-[28px] border border-dashed border-white/10 bg-zinc-900/25 p-6 backdrop-blur-md"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
-              <FiFeather className="h-4 w-4" />
+        <div>
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+                <FiFeather className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
+                  Memos 随手记
+                </h3>
+                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
+                  Quick Capture &amp; Recent Feed
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
-                Memos 随手记
-              </h3>
-              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
-                Quick Capture &amp; Recent Feed
-              </p>
-            </div>
+            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
+              Unconfigured
+            </span>
           </div>
-          <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
-            Unconfigured
-          </span>
+          <p className="text-xs font-light leading-relaxed text-zinc-500">
+            在服务端配置 Memos 地址与个人访问令牌后，即可在控制台直接速记并浏览最近动态。
+          </p>
         </div>
-        <p className="text-xs font-light leading-relaxed text-zinc-500">
-          在服务端配置 Memos 地址与个人访问令牌后，即可在控制台直接速记并浏览最近动态。
-        </p>
-        <p className="mt-4 inline-block rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
+        <p className="mt-4 w-fit rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
           配置 PRIVATE_MEMOS_URL 与 PRIVATE_MEMOS_TOKEN 后启用
         </p>
       </div>
@@ -197,7 +204,7 @@ export function MemosWidget() {
   return (
     <SpotlightCard
       glowColor="rgba(16, 185, 129, 0.1)"
-      className="rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl"
+      className="h-full min-h-[340px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
     >
       <div id="quick-memo" className="flex flex-col gap-5">
         {/* 顶部标题栏 */}

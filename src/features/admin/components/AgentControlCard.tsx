@@ -191,7 +191,7 @@ export function AgentControlCard({
   return (
     <SpotlightCard
       glowColor="rgba(59, 130, 246, 0.12)"
-      className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl"
+      className="h-full min-h-[260px] rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-md"
     >
       <div className="flex h-full flex-col justify-between gap-5">
         <div className="space-y-4">

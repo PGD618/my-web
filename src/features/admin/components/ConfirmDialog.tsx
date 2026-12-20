@@ -80,8 +80,8 @@ export function ConfirmDialog({
             </DialogPrimitive.Description>
 
             {preview && (
-              <blockquote className="mt-4 line-clamp-3 rounded-xl border border-white/[0.07] bg-zinc-950/70 px-3.5 py-2.5 text-xs font-light leading-relaxed text-zinc-300">
-                {preview}
+              <blockquote className="mt-4 rounded-xl border border-white/[0.07] bg-zinc-950/70 px-3.5 py-2.5 text-xs font-light leading-relaxed text-zinc-300">
+                <p className="line-clamp-3">{preview}</p>
               </blockquote>
             )}
 
