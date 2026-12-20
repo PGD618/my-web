@@ -14,7 +14,7 @@ import {
 import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
-import { parseMemoryTimestamp } from '@/features/admin/memoryFormat'
+import { formatMemosTimestamp } from '@/shared/date/formatMemosTime'
 import type {
   AdminMemoItem,
   AdminMemosResponse,
@@ -25,7 +25,7 @@ const MAX_MEMO_LENGTH = 5000
 const DEFAULT_VISIBLE_MEMOS = 4
 
 function formatMemoTime(raw: string | null): string {
-  const parsed = parseMemoryTimestamp(raw)
+  const parsed = formatMemosTimestamp(raw)
   return parsed?.fullLabel ?? '刚刚'
 }
 

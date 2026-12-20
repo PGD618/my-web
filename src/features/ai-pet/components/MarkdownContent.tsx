@@ -118,9 +118,11 @@ function StreamingCursor() {
 export function MarkdownContent({
   content,
   isStreaming = false,
+  className,
 }: {
   content: string
   isStreaming?: boolean
+  className?: string
 }) {
   const blocks = parseMarkdownBlocks(content)
 
@@ -131,7 +133,12 @@ export function MarkdownContent({
   const lastIdx = blocks.length - 1
 
   return (
-    <div className="space-y-3 text-[15px] leading-[1.85] tracking-[0.01em] text-zinc-200 wrap-break-words">
+    <div
+      className={
+        className ??
+        'space-y-3 text-[15px] leading-[1.85] tracking-[0.01em] text-zinc-200 wrap-break-words'
+      }
+    >
       {blocks.map((block, idx) => {
         const showCursor = isStreaming && idx === lastIdx
 
@@ -139,10 +146,10 @@ export function MarkdownContent({
           case 'heading': {
             const cls =
               block.level === 1
-                ? 'pt-2 text-lg font-semibold tracking-tight text-white'
+                ? 'pt-2 first:pt-0 text-lg font-semibold tracking-tight text-white'
                 : block.level === 2
-                  ? 'pt-2 text-base font-semibold tracking-tight text-white'
-                  : 'pt-1 text-[15px] font-semibold text-zinc-100'
+                  ? 'pt-2 first:pt-0 text-base font-semibold tracking-tight text-white'
+                  : 'pt-1 first:pt-0 text-[15px] font-semibold text-zinc-100'
             return (
               <p key={idx} className={cls}>
                 <InlineText text={block.text} />

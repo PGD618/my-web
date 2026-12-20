@@ -7,6 +7,7 @@ import {
   FiArrowRight,
   FiFeather,
   FiHash,
+  FiMapPin,
   FiMessageSquare,
   FiSearch,
   FiX,
@@ -20,7 +21,9 @@ import {
 } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
-import { parseMemoryTimestamp } from '@/features/admin/memoryFormat'
+import { formatMemosTimestamp } from '@/shared/date/formatMemosTime'
+import { MarkdownContent } from '@/features/ai-pet/components/MarkdownContent'
+import { NoteImageGallery } from '@/features/notes/components/NoteImageGallery'
 import type { PublicMemoItem } from '@/server/publicMemos'
 
 const containerVariants = staggerContainer({ stagger: 0.075, delay: 0.12 })
@@ -29,7 +32,7 @@ const cardVariants = slideInXItem({ offset: -14, duration: 0.52 })
 const titleMask = maskRiseItem({ delay: 0.06, duration: 0.65 })
 
 function formatNoteTime(raw: string | null): { date: string; time: string } {
-  const parsed = parseMemoryTimestamp(raw)
+  const parsed = formatMemosTimestamp(raw)
   if (!parsed) return { date: '未标注日期', time: '' }
   return { date: parsed.dateLabel, time: parsed.timeLabel }
 }
@@ -65,6 +68,7 @@ export function NotesPage({
       }
       if (!q) return true
       if (item.content.toLowerCase().includes(q)) return true
+      if (item.location?.toLowerCase().includes(q)) return true
       return item.tags.some(t => t.toLowerCase().includes(q))
     })
   }, [items, activeTag, query])
@@ -127,7 +131,7 @@ export function NotesPage({
                 type="search"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="搜索随记内容或标签…"
+                placeholder="搜索随记内容、地点或标签…"
                 aria-label="搜索随记"
                 className="w-full rounded-2xl border border-white/[0.08] bg-zinc-900/55 py-2.5 pl-9 pr-9 text-xs text-zinc-100 placeholder:text-zinc-600 backdrop-blur-md transition-colors focus:border-white/20 focus:outline-none"
               />
@@ -285,27 +289,46 @@ export function NotesPage({
                         </span>
                       </div>
 
-                      <p className="whitespace-pre-wrap break-words text-[14px] font-light leading-[1.85] tracking-[0.01em] text-zinc-200">
-                        {note.content}
-                      </p>
+                      {note.content && (
+                        <MarkdownContent
+                          content={note.content}
+                          className="space-y-2.5 text-[14px] font-light leading-[1.85] tracking-[0.01em] text-zinc-200 wrap-break-words"
+                        />
+                      )}
 
-                      {note.tags.length > 0 && (
-                        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-white/[0.05] pt-3">
-                          {note.tags.map(tag => (
-                            <button
-                              key={tag}
-                              type="button"
-                              onClick={() => setActiveTag(activeTag === tag ? null : tag)}
-                              className={`inline-flex items-center gap-0.5 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
-                                activeTag === tag
-                                  ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
-                                  : 'border-white/[0.06] bg-white/[0.03] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
-                              }`}
-                            >
-                              <FiHash className="h-2.5 w-2.5 opacity-60" />
-                              {tag}
-                            </button>
-                          ))}
+                      {note.images.length > 0 && <NoteImageGallery images={note.images} />}
+
+                      {(note.location || note.tags.length > 0) && (
+                        <div className="mt-4 flex flex-col gap-2.5 border-t border-white/[0.05] pt-3">
+                          {note.location && (
+                            <div className="flex items-start gap-1.5 text-[11px] font-light leading-relaxed text-zinc-500">
+                              <FiMapPin
+                                aria-hidden="true"
+                                className="mt-[3px] h-3 w-3 shrink-0 text-emerald-400/70"
+                              />
+                              <span className="break-words">{note.location}</span>
+                            </div>
+                          )}
+
+                          {note.tags.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {note.tags.map(tag => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+                                  className={`inline-flex items-center gap-0.5 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                                    activeTag === tag
+                                      ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                                      : 'border-white/[0.06] bg-white/[0.03] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
+                                  }`}
+                                >
+                                  <FiHash className="h-2.5 w-2.5 opacity-60" />
+                                  {tag}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </SpotlightCard>
