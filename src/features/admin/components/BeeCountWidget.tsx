@@ -264,7 +264,13 @@ export function BeeCountWidget({ initialConfigured }: { initialConfigured?: bool
 
                 <div className="flex items-baseline gap-2">
                   <span className="text-[11px] text-zinc-500">净资产</span>
-                  <span className="font-mono text-sm font-semibold tabular-nums text-white">
+                  <span
+                    className={`font-mono text-sm font-semibold tabular-nums ${
+                      summary.netWorth !== null && summary.netWorth < 0
+                        ? 'text-rose-400/90'
+                        : 'text-white'
+                    }`}
+                  >
                     {summary.netWorth !== null
                       ? formatMoney(summary.netWorth, summary.currency)
                       : allocation && allocation.total > 0

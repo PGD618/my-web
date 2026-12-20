@@ -29,6 +29,20 @@ function formatMemoTime(raw: string | null): string {
   return parsed?.fullLabel ?? '刚刚'
 }
 
+function sanitizeExternalHttpUrl(raw?: string | null): string | null {
+  const trimmed = raw?.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null
+    }
+    return parsed.toString()
+  } catch {
+    return null
+  }
+}
+
 export function MemosWidget({
   initialConfigured,
   externalUrl,
@@ -205,6 +219,7 @@ export function MemosWidget({
 
   const visibleItems = showAll ? items : items.slice(0, DEFAULT_VISIBLE_MEMOS)
   const hasMore = items.length > DEFAULT_VISIBLE_MEMOS
+  const safeExternalUrl = sanitizeExternalHttpUrl(externalUrl)
 
   return (
     <SpotlightCard
@@ -374,7 +389,7 @@ export function MemosWidget({
           )}
 
           {/* 柔和底栏：平衡左右高度并提供展开/跳转入口 */}
-          {(hasMore || externalUrl || items.length > 0) && (
+          {(hasMore || safeExternalUrl || items.length > 0) && (
             <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5 text-[11px] text-zinc-500">
               <span className="font-mono tabular-nums text-zinc-500">
                 {hasMore && !showAll
@@ -391,9 +406,9 @@ export function MemosWidget({
                     {showAll ? '收起' : `查看全部 (${items.length})`}
                   </button>
                 )}
-                {externalUrl && (
+                {safeExternalUrl && (
                   <a
-                    href={externalUrl}
+                    href={safeExternalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-zinc-400 transition-colors hover:text-zinc-200"
