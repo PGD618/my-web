@@ -23,6 +23,10 @@ const GLOWS = {
     'pointer-events-none fixed -top-[15%] -right-[10%] h-[45%] w-[45%] rounded-full bg-indigo-500/5 blur-[150px] z-0',
     'pointer-events-none fixed -bottom-[15%] -left-[10%] h-[45%] w-[45%] rounded-full bg-amber-500/5 blur-[150px] z-0',
   ],
+  notes: [
+    'pointer-events-none fixed -top-[15%] -left-[10%] h-[45%] w-[45%] rounded-full bg-emerald-500/[0.06] blur-[150px] z-0',
+    'pointer-events-none fixed -bottom-[15%] -right-[10%] h-[45%] w-[45%] rounded-full bg-zinc-400/[0.05] blur-[150px] z-0',
+  ],
   status: [
     'pointer-events-none fixed -top-[12%] -left-[10%] h-[42%] w-[42%] rounded-full bg-blue-500/[0.07] blur-[140px] z-0',
     'pointer-events-none fixed -bottom-[12%] -right-[10%] h-[42%] w-[42%] rounded-full bg-purple-500/[0.07] blur-[140px] z-0',

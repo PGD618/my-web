@@ -44,7 +44,7 @@ body {
 
 /* --- 禁止误选中 & 蓝框 --- */
 
-a, button, [role="button"], nav, aside, label, svg {
+button, [role="button"], nav, aside, label, svg {
   user-select: none;
   -webkit-user-select: none;
 }

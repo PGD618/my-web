@@ -2,12 +2,26 @@ import type { IconType } from 'react-icons'
 import { FiMail, FiMusic, FiHeart, FiCompass, FiMessageSquare } from 'react-icons/fi'
 import { SiGithub } from 'react-icons/si'
 
-// 粉龄基准：2026 年为 12 年许嵩老粉 / 10 年林俊杰粉，之后每年 +1
-const FAN_YEARS_BASE_YEAR = 2026
-const currentYear = new Date().getFullYear()
-const fanYearsOffset = Math.max(0, currentYear - FAN_YEARS_BASE_YEAR)
-const xuSongYears = 12 + fanYearsOffset
-const linJunjieYears = 10 + fanYearsOffset
+// 粉龄基准：2026 年为 12 年许嵩老粉 / 10 年林俊杰粉，之后每年 +1。
+// 不在模块顶层调用 new Date()，由服务端按 Asia/Shanghai 时区计算并作为 props 注入，杜绝跨时区 / ISR 水合不一致。
+export const FAN_YEARS_BASE_YEAR = 2026
+
+export function getBeijingYear(date: Date = new Date()): number {
+  const formatted = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+  }).format(date)
+  const parsed = Number.parseInt(formatted, 10)
+  return Number.isFinite(parsed) ? parsed : FAN_YEARS_BASE_YEAR
+}
+
+function getFanYears(year: number = FAN_YEARS_BASE_YEAR) {
+  const offset = Math.max(0, year - FAN_YEARS_BASE_YEAR)
+  return {
+    xuSongYears: 12 + offset,
+    linJunjieYears: 10 + offset,
+  }
+}
 
 export const tags = [
   '山西大学 · 软件工程',
@@ -17,12 +31,17 @@ export const tags = [
   '声律 · 运动 · 慢热真诚',
 ]
 
-export const stats = [
-  { value: '大三', label: '山西大学 · 软工', note: '2024 — 2028' },
-  { value: '2 段', label: 'AI & 具身智能实习', note: '语核科技 · 万境千寻' },
-  { value: `${xuSongYears} 年`, label: '许嵩听众', note: '声律常伴' },
-  { value: `${linJunjieYears} 年`, label: '林俊杰歌迷', note: '循声而行' },
-]
+export function getProfileStats(year: number = FAN_YEARS_BASE_YEAR) {
+  const { xuSongYears, linJunjieYears } = getFanYears(year)
+  return [
+    { value: '大三', label: '山西大学 · 软工', note: '2024 — 2028' },
+    { value: '2 段', label: 'AI & 具身智能实习', note: '语核科技 · 万境千寻' },
+    { value: `${xuSongYears} 年`, label: '许嵩听众', note: '声律常伴' },
+    { value: `${linJunjieYears} 年`, label: '林俊杰歌迷', note: '循声而行' },
+  ]
+}
+
+export const stats = getProfileStats(FAN_YEARS_BASE_YEAR)
 
 export interface HobbyGroup {
   icon: IconType
@@ -31,26 +50,31 @@ export interface HobbyGroup {
   items: string[]
 }
 
-export const hobbies: HobbyGroup[] = [
-  {
-    icon: FiMusic,
-    title: '声律与器乐',
-    en: 'Music & Flute',
-    items: [`${xuSongYears} 年许嵩老粉`, `${linJunjieYears} 年林俊杰粉`, '自学竹笛中'],
-  },
-  {
-    icon: FiHeart,
-    title: '运动与节律',
-    en: 'Sports',
-    items: ['羽毛球业余选手', '日常慢跑', '持续健身中'],
-  },
-  {
-    icon: FiCompass,
-    title: '生活与烟火',
-    en: 'Everyday',
-    items: ['认真吃喝、不亏待胃口', '杂学知识与好物探索', '乐于倾听、佛系不内耗'],
-  },
-]
+export function getProfileHobbies(year: number = FAN_YEARS_BASE_YEAR): HobbyGroup[] {
+  const { xuSongYears, linJunjieYears } = getFanYears(year)
+  return [
+    {
+      icon: FiMusic,
+      title: '声律与器乐',
+      en: 'Music & Flute',
+      items: [`${xuSongYears} 年许嵩老粉`, `${linJunjieYears} 年林俊杰粉`, '自学竹笛中'],
+    },
+    {
+      icon: FiHeart,
+      title: '运动与节律',
+      en: 'Sports',
+      items: ['羽毛球业余选手', '日常慢跑', '持续健身中'],
+    },
+    {
+      icon: FiCompass,
+      title: '生活与烟火',
+      en: 'Everyday',
+      items: ['认真吃喝、不亏待胃口', '杂学知识与好物探索', '乐于倾听、佛系不内耗'],
+    },
+  ]
+}
+
+export const hobbies: HobbyGroup[] = getProfileHobbies(FAN_YEARS_BASE_YEAR)
 
 export const personality = [
   { label: 'MBTI', value: '日常 INFJ · 工作 INTJ' },

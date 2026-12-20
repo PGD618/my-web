@@ -34,20 +34,28 @@ const FILTERS: { key: FilterKey; label: string; match: (p: Project) => boolean }
   { key: 'archived', label: '不再维护', match: p => p.maintenance === 'archived' },
 ]
 
-export default function ProjectsPage() {
+export default function ProjectsPage({
+  initialReleases,
+}: {
+  initialReleases?: Record<string, ProjectReleaseInfo>
+}) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const projectIdParam = searchParams.get('id')
 
   const [filter, setFilter] = useState<FilterKey>('all')
-  const [releases, setReleases] = useState<Record<string, ProjectReleaseInfo>>({})
+  const hasInitialReleases = Boolean(initialReleases && Object.keys(initialReleases).length > 0)
+  const [releases, setReleases] = useState<Record<string, ProjectReleaseInfo>>(
+    initialReleases ?? {}
+  )
 
   // 直接以 URL ?id=<slug> 作为单一真相源：支持站内/青砚卡片直达、分享链接与刷新保持
   const selectedProject = getProjectById(projectIdParam) ?? null
   const open = selectedProject !== null
 
-  // 轻量拉取服务端缓存的公开项目最新 Release（无 Star / commit 噪音，失败时无缝回退静态兜底）
+  // 优先使用服务端 ISR 注入的初始 Release，仅在未注入时客户端兜底拉取，消除首屏瀑布流与旧标签闪烁
   useEffect(() => {
+    if (hasInitialReleases) return
     let cancelled = false
     fetch('/api/projects/releases', { cache: 'no-store' })
       .then(res => (res.ok ? res.json() : null))
@@ -62,7 +70,7 @@ export default function ProjectsPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [hasInitialReleases])
 
   const activeFilter = FILTERS.find(f => f.key === filter) ?? FILTERS[0]
   const visible = projects.filter(activeFilter.match)

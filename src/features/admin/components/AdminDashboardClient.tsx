@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 import { EASE_OUT } from '@/shared/motion/motion'
 import { PageGlow } from '@/shared/ui/PageGlow'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
@@ -19,6 +20,9 @@ import {
 } from 'react-icons/fi'
 import { LogoutButton } from '@/features/admin/components/LogoutButton'
 import { ErrorBanner } from '@/features/admin/components/ErrorBanner'
+import { MemosWidget } from '@/features/admin/components/MemosWidget'
+import { BeeCountWidget } from '@/features/admin/components/BeeCountWidget'
+import { AgentControlCard } from '@/features/admin/components/AgentControlCard'
 import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
 import type {
   PrivateAppAccent,
@@ -106,9 +110,15 @@ export function AdminDashboardClient({
   const [appProbes, setAppProbes] = useState<Record<string, PrivateAppProbeResult>>({})
   const [error, setError] = useState('')
   const router = useRouter()
+  const { setIsOwner } = useOwnerSession()
 
   useEffect(() => {
-    fetchAdminJson('/api/admin/memories', router)
+    setIsOwner(true)
+  }, [setIsOwner])
+
+  useEffect(() => {
+    const onAuthLost = () => setIsOwner(false)
+    fetchAdminJson('/api/admin/memories', router, onAuthLost)
       .then(result => {
         if (result.kind === 'http') {
           setError(`记忆计数加载失败（${result.status}）`)
@@ -119,7 +129,7 @@ export function AdminDashboardClient({
       })
       .catch(() => setError('记忆计数加载失败'))
 
-    fetchAdminJson('/api/admin/private-apps/status', router)
+    fetchAdminJson('/api/admin/private-apps/status', router, onAuthLost)
       .then(result => {
         if (result.kind === 'ok') {
           const data = result.json as {
@@ -140,7 +150,7 @@ export function AdminDashboardClient({
       .catch(() => {
         // 状态探测失败不影响入口卡片使用
       })
-  }, [router])
+  }, [router, setIsOwner])
 
   return (
     <div className="custom-scrollbar relative h-full overflow-x-hidden overflow-y-auto bg-zinc-950 px-6 py-10 md:px-[5vw]">
@@ -151,7 +161,7 @@ export function AdminDashboardClient({
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: EASE_OUT }}
-        className="relative z-10 mx-auto max-w-4xl space-y-12"
+        className="relative z-10 mx-auto max-w-5xl space-y-12"
       >
         {/* ═══ 顶部栏 ═══ */}
         <header className="flex items-center justify-between gap-4 border-b border-white/5 pb-6">
@@ -172,6 +182,73 @@ export function AdminDashboardClient({
         </header>
 
         <ErrorBanner message={error} />
+
+        {/* ═══ 实时个人中枢（Memos 速记 + BeeCount 账务雷达） ═══ */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-500">
+              Command Center
+            </h2>
+            <span className="text-[10px] font-mono text-zinc-700">
+              Live BFF · Server-authenticated
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <MemosWidget />
+            </div>
+            <div className="lg:col-span-7">
+              <BeeCountWidget />
+            </div>
+          </div>
+        </section>
+
+        {/* ═══ 青砚与记忆中枢 ═══ */}
+        <section className="space-y-4">
+          <h2 className="text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-500">
+            Agent &amp; Memory
+          </h2>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <AgentControlCard fallbackMemoryCount={memoryCount} />
+
+            <Link href="/admin/memories" className="group block">
+              <SpotlightCard
+                glowColor="rgba(59, 130, 246, 0.12)"
+                className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/70"
+              >
+                <div className="flex h-full flex-col justify-between">
+                  <div>
+                    <div className="mb-5 flex items-center justify-between">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-blue-500/20 bg-blue-500/10 text-blue-400">
+                        <FiDatabase className="h-4 w-4" />
+                      </div>
+                      {memoryCount !== undefined && (
+                        <span className="rounded-full border border-blue-500/25 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-mono tabular-nums text-blue-300">
+                          {memoryCount} 条记忆
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-semibold tracking-wide text-white">
+                      青砚记忆库
+                    </h3>
+                    <p className="mt-0.5 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
+                      MemOS Memories
+                    </p>
+                    <p className="mt-3 text-xs font-light leading-relaxed text-zinc-400">
+                      查看「青砚眼中的你」、归并浏览、手动删除与纠错反馈
+                    </p>
+                  </div>
+                  <div className="mt-6 flex items-center gap-1 border-t border-white/5 pt-4 text-xs font-light text-zinc-500 transition-colors group-hover:text-blue-300">
+                    进入管理
+                    <FiArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </div>
+              </SpotlightCard>
+            </Link>
+          </div>
+        </section>
 
         {/* ═══ 私人应用入口（Memos / BeeCount / 扩展服务） ═══ */}
         <section className="space-y-4">
@@ -285,46 +362,6 @@ export function AdminDashboardClient({
                 </a>
               )
             })}
-          </div>
-        </section>
-
-        {/* ═══ 青砚与记忆中枢 ═══ */}
-        <section className="space-y-4">
-          <h2 className="text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-500">
-            Agent &amp; Memory
-          </h2>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Link href="/admin/memories" className="group block">
-              <SpotlightCard
-                glowColor="rgba(59, 130, 246, 0.12)"
-                className="h-full rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-zinc-900/70"
-              >
-                <div className="mb-5 flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-blue-500/20 bg-blue-500/10 text-blue-400">
-                    <FiDatabase className="h-4 w-4" />
-                  </div>
-                  {memoryCount !== undefined && (
-                    <span className="rounded-full border border-blue-500/25 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-mono tabular-nums text-blue-300">
-                      {memoryCount} 条记忆
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-base font-semibold tracking-wide text-white">
-                  青砚记忆库
-                </h3>
-                <p className="mt-0.5 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
-                  MemOS Memories
-                </p>
-                <p className="mt-3 text-xs font-light leading-relaxed text-zinc-400">
-                  查看「青砚眼中的你」、归并浏览、手动删除与纠错反馈
-                </p>
-                <div className="mt-6 flex items-center gap-1 border-t border-white/5 pt-4 text-xs font-light text-zinc-500 transition-colors group-hover:text-blue-300">
-                  进入管理
-                  <FiArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </SpotlightCard>
-            </Link>
           </div>
         </section>
       </motion.div>

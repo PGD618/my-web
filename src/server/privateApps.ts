@@ -34,15 +34,28 @@ function sanitizeHttpUrl(raw: string | undefined): string | null {
   }
 }
 
-function buildSameOriginUrl(baseUrl: string, subPath: string): string | null {
+export function buildSameOriginUrl(baseUrl: string, subPath: string): string | null {
+  const trimmed = subPath.trim()
+  if (!trimmed || trimmed.startsWith('//') || /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
+    return null
+  }
   try {
-    const normalizedPath = subPath.startsWith('/') ? subPath : `/${subPath}`
     const base = new URL(baseUrl)
-    const target = new URL(normalizedPath, base)
-    return target.origin === base.origin ? target.toString() : null
+    const basePath = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`
+    const baseWithSlash = new URL(basePath, base.origin)
+    const relative = trimmed.replace(/^\/+/, '')
+    const target = new URL(relative, baseWithSlash)
+    if (target.origin !== base.origin) return null
+    if (!target.pathname.startsWith(basePath)) return null
+    return target.toString()
   } catch {
     return null
   }
+}
+
+export function isReachableStatus(status: number): boolean {
+  // 仅将 2xx / 3xx / 401 / 403 视为服务进程在线（不把 400 / 404 / 405 / 429 / 5xx 误判为在线）
+  return (status >= 200 && status < 400) || status === 401 || status === 403
 }
 
 function formatVersionLabel(raw: string): string {
@@ -171,23 +184,23 @@ export function getPrivateAppViews(
   }))
 }
 
-async function pingUrl(url: string): Promise<boolean> {
+async function pingUrl(url: string, signal: AbortSignal): Promise<boolean> {
   try {
     const res = await fetch(url, {
       method: 'GET',
       cache: 'no-store',
       redirect: 'manual',
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      signal,
     })
-    // 2xx / 3xx / 401 / 403 均说明服务进程存活（含受登录保护的私有页）
-    return res.status < 500 && res.status !== 404
+    return isReachableStatus(res.status)
   } catch {
     return false
   }
 }
 
 async function probeVersionEndpoint(
-  url: string
+  url: string,
+  signal: AbortSignal
 ): Promise<{ reachable: boolean; version: string | null; meta: string | null }> {
   try {
     const res = await fetch(url, {
@@ -195,7 +208,7 @@ async function probeVersionEndpoint(
       cache: 'no-store',
       redirect: 'manual',
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      signal,
     })
     if (res.ok) {
       const contentType = res.headers.get('content-type') ?? ''
@@ -207,7 +220,7 @@ async function probeVersionEndpoint(
       return { reachable: true, version: null, meta: null }
     }
     return {
-      reachable: res.status < 500 && res.status !== 404,
+      reachable: isReachableStatus(res.status),
       version: null,
       meta: null,
     }
@@ -216,33 +229,46 @@ async function probeVersionEndpoint(
   }
 }
 
-/** 服务端探测单个私人应用的在线状态与当前运行版本号。 */
+/**
+ * 服务端探测单个私人应用的在线状态与当前运行版本号。
+ * 并行探测并共享单次总超时预算（PROBE_TIMEOUT_MS），避免离线服务串行等待 3×5s 阻塞后台。
+ */
 export async function probePrivateAppInfo(app: PrivateAppRecord): Promise<PrivateAppProbeResult> {
   if (!app.url) return { status: 'unconfigured', version: null, meta: null }
 
-  if (app.versionPath) {
-    const targetUrl = buildSameOriginUrl(app.url, app.versionPath)
-    if (targetUrl) {
-      const result = await probeVersionEndpoint(targetUrl)
-      if (result.reachable) {
-        return {
-          status: 'online',
-          version: result.version,
-          meta: result.meta,
-        }
+  const controller = new AbortController()
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)])
+
+  const versionUrl = app.versionPath ? buildSameOriginUrl(app.url, app.versionPath) : null
+  const healthUrl = app.healthPath ? buildSameOriginUrl(app.url, app.healthPath) : null
+
+  const fallbackUrls = Array.from(
+    new Set([healthUrl, app.url].filter((u): u is string => Boolean(u) && u !== versionUrl))
+  )
+
+  const versionTask = versionUrl ? probeVersionEndpoint(versionUrl, signal) : Promise.resolve(null)
+  const fallbackTasks = fallbackUrls.map(url => pingUrl(url, signal))
+
+  try {
+    const versionResult = await versionTask
+    if (versionResult?.reachable) {
+      controller.abort()
+      return {
+        status: 'online',
+        version: versionResult.version,
+        meta: versionResult.meta,
       }
     }
-  }
 
-  if (app.healthPath) {
-    const targetUrl = buildSameOriginUrl(app.url, app.healthPath)
-    if (targetUrl && (await pingUrl(targetUrl))) {
-      return { status: 'online', version: null, meta: null }
+    const fallbackResults = await Promise.all(fallbackTasks)
+    return {
+      status: fallbackResults.some(Boolean) ? 'online' : 'offline',
+      version: null,
+      meta: null,
     }
+  } finally {
+    controller.abort()
   }
-
-  const alive = await pingUrl(app.url)
-  return { status: alive ? 'online' : 'offline', version: null, meta: null }
 }
 
 /** 兼容旧调用方：仅返回在线状态。 */

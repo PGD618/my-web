@@ -1,4 +1,8 @@
 import type { Metadata } from 'next'
+import AboutPage from '@/features/profile/components/AboutPage'
+import { getBeijingYear } from '@/data/profile'
+
+export const revalidate = 86400
 
 export const metadata: Metadata = {
   title: 'About',
@@ -10,4 +14,6 @@ export const metadata: Metadata = {
   },
 }
 
-export { default } from "@/features/profile/components/AboutPage"
+export default function Page() {
+  return <AboutPage currentYear={getBeijingYear()} />
+}

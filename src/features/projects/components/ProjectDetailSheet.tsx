@@ -60,6 +60,7 @@ export function ProjectDetailSheet({
             <div className="sticky top-0 z-20 flex justify-end p-4 md:p-6 bg-zinc-950/85 backdrop-blur-md">
               <DialogPrimitive.Close asChild>
                 <button
+                  type="button"
                   aria-label="关闭详情"
                   className="flex items-center justify-center w-8 h-8 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
                 >

@@ -40,7 +40,12 @@ export function ConfirmDialog({
     : 'bg-white text-zinc-950 hover:bg-zinc-200 active:scale-[0.98]'
 
   return (
-    <DialogPrimitive.Root open={isOpen} onOpenChange={open => !open && onCancel()}>
+    <DialogPrimitive.Root
+      open={isOpen}
+      onOpenChange={open => {
+        if (!open && !isLoading) onCancel()
+      }}
+    >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-md">
           <DialogPrimitive.Content
@@ -48,6 +53,15 @@ export function ConfirmDialog({
             onOpenAutoFocus={e => {
               e.preventDefault()
               cancelButtonRef.current?.focus()
+            }}
+            onEscapeKeyDown={e => {
+              if (isLoading) e.preventDefault()
+            }}
+            onPointerDownOutside={e => {
+              if (isLoading) e.preventDefault()
+            }}
+            onInteractOutside={e => {
+              if (isLoading) e.preventDefault()
             }}
           >
             <div className="mb-4 flex items-center gap-3">
@@ -73,6 +87,7 @@ export function ConfirmDialog({
 
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
+                type="button"
                 ref={cancelButtonRef}
                 onClick={onCancel}
                 disabled={isLoading}
@@ -81,6 +96,7 @@ export function ConfirmDialog({
                 {cancelLabel}
               </button>
               <button
+                type="button"
                 onClick={onConfirm}
                 disabled={isLoading}
                 className={`rounded-xl px-4 py-2 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 ${confirmButtonColor}`}

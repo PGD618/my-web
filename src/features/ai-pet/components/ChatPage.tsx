@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiArrowDown, FiArrowUpRight, FiPlus } from 'react-icons/fi'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 import { EASE_OUT } from '@/shared/motion/motion'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
 import { ChatInput } from './ChatInput'
@@ -21,7 +22,7 @@ export function ChatPage() {
 
   const [input, setInput] = useState('')
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
-  const [isOwner, setIsOwner] = useState(false)
+  const { isOwner } = useOwnerSession()
   const [showScrollBottom, setShowScrollBottom] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -39,31 +40,30 @@ export function ChatPage() {
     regenerate,
   } = useChatStream()
 
-  // 轻量检测站主身份：仅对已登录站主显示「记忆同步」微标，访客侧零暴露
+  // 支持从首页 / 项目页经 /chat?q=... 直达并自动提问：
+  // 通过可取消宏任务延迟发送，避免 React StrictMode 开发双挂载时首次请求被 cleanup 误中止。
   useEffect(() => {
-    let cancelled = false
-    fetch('/api/admin/session', { cache: 'no-store' })
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (!cancelled) setIsOwner(Boolean(data?.authenticated))
-      })
-      .catch(() => {
-        if (!cancelled) setIsOwner(false)
-      })
-    return () => {
-      cancelled = true
+    if (!initialQuery) {
+      consumedQueryRef.current = null
+      return
     }
-  }, [])
-
-  // 支持从首页 / 项目页经 /chat?q=... 直达并自动提问（防 StrictMode 双发，发完即清理 URL）
-  useEffect(() => {
-    if (!hydrated || !initialQuery) return
+    if (!hydrated) return
     const trimmed = initialQuery.trim()
     if (!trimmed) return
     if (consumedQueryRef.current === trimmed) return
-    consumedQueryRef.current = trimmed
-    send(trimmed)
-    router.replace('/chat', { scroll: false })
+
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      if (cancelled) return
+      consumedQueryRef.current = trimmed
+      send(trimmed)
+      router.replace('/chat', { scroll: false })
+    }, 0)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
   }, [hydrated, initialQuery, send, router])
 
   // 智能贴底滚动：流式输出期间自动跟随底部，若用户主动向上翻阅则尊重用户视线不抢滚动条
@@ -97,7 +97,7 @@ export function ChatPage() {
     setInput('')
   }
 
-  const copyMessage = async (idx: number, content: string) => {
+  const copyMessage = useCallback(async (idx: number, content: string) => {
     try {
       await navigator.clipboard.writeText(content)
       setCopiedIdx(idx)
@@ -105,7 +105,7 @@ export function ChatPage() {
     } catch {
       // clipboard unavailable
     }
-  }
+  }, [])
 
   const isEmpty = messages.length === 0
 
@@ -230,7 +230,13 @@ export function ChatPage() {
             </motion.div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-3xl space-y-8 px-4 sm:px-6 pt-8 pb-6">
+          <div
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions text"
+            aria-label="对话记录"
+            className="mx-auto w-full max-w-3xl space-y-8 px-4 sm:px-6 pt-8 pb-6"
+          >
             {messages.map((msg, idx) => {
               const isLast = idx === messages.length - 1
               const isStreamingBubble = isLast && isLoading && msg.role === 'assistant'
@@ -242,7 +248,7 @@ export function ChatPage() {
                   isLast={isLast}
                   isStreaming={isStreamingBubble}
                   streamStage={isStreamingBubble ? streamStage : 'idle'}
-                  copiedIdx={copiedIdx}
+                  isCopied={copiedIdx === idx}
                   onCopy={copyMessage}
                   onRegenerate={isLast && msg.role === 'assistant' ? regenerate : undefined}
                 />

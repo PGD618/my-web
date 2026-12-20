@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 
 type Router = ReturnType<typeof useRouter>
 
@@ -14,9 +15,14 @@ export type AdminFetchResult =
  * 后台 GET 请求的统一入口：session 过期（401/403）直接跳登录页，其他非 2xx 交给调用方显示错误。
  * 网络错误会直接抛出，由调用方 catch。
  */
-export async function fetchAdminJson(url: string, router: Router): Promise<AdminFetchResult> {
+export async function fetchAdminJson(
+  url: string,
+  router: Router,
+  onAuthLost?: () => void
+): Promise<AdminFetchResult> {
   const res = await fetch(url)
   if (res.status === 401 || res.status === 403) {
+    onAuthLost?.()
     router.push('/admin/login')
     return { kind: 'auth' }
   }
@@ -43,6 +49,7 @@ export function useAdminResource<T>(
   options: AdminResourceOptions = {}
 ) {
   const router = useRouter()
+  const { setIsOwner } = useOwnerSession()
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -53,12 +60,16 @@ export function useAdminResource<T>(
     configRef.current = { select, options }
   })
 
+  const onAuthLost = useCallback(() => {
+    setIsOwner(false)
+  }, [setIsOwner])
+
   const reload = useCallback(async () => {
     const { select, options } = configRef.current
     setLoading(true)
     setError(null)
     try {
-      const result = await fetchAdminJson(url, router)
+      const result = await fetchAdminJson(url, router, onAuthLost)
       if (result.kind === 'ok') {
         setData(select(result.json))
       } else if (result.kind === 'http') {
@@ -69,13 +80,13 @@ export function useAdminResource<T>(
     } finally {
       setLoading(false)
     }
-  }, [url, router])
+  }, [url, router, onAuthLost])
 
   useEffect(() => {
     let cancelled = false
     const { select, options } = configRef.current
 
-    fetchAdminJson(url, router)
+    fetchAdminJson(url, router, onAuthLost)
       .then(result => {
         if (cancelled) return
         if (result.kind === 'ok') {
@@ -99,7 +110,7 @@ export function useAdminResource<T>(
     return () => {
       cancelled = true
     }
-  }, [url, router])
+  }, [url, router, onAuthLost])
 
   return { data, setData, loading, error, setError, reload }
 }
@@ -117,9 +128,12 @@ export interface MutationHandlers {
 
 /**
  * 管理单条操作（确认、删除、重建等）的进行中状态和错误。
- * processingId 是当前正在处理的那一条，errors 按键记录每条的错误。
+ * processingId 是当前正在处理的那一条，errors 按键记录每条的错误；
+ * 若会话过期（401 / 403），同步清理全局站主态并跳转 `/admin/login`。
  */
 export function useAdminMutation() {
+  const router = useRouter()
+  const { setIsOwner } = useOwnerSession()
   const [processingId, setProcessingId] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -138,6 +152,11 @@ export function useAdminMutation() {
     setError(key, null)
     try {
       const res = await request()
+      if (res.status === 401 || res.status === 403) {
+        setIsOwner(false)
+        router.push('/admin/login')
+        return false
+      }
       if (!res.ok) {
         setError(key, handlers.onError ? await handlers.onError(res) : `操作失败（${res.status}）`)
         return false

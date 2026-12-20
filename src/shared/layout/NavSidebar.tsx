@@ -4,20 +4,38 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { LayoutGroup, motion } from 'framer-motion'
-import { FiHome, FiLayers, FiUser, FiClock, FiMessageSquare } from 'react-icons/fi'
+import {
+  FiHome,
+  FiLayers,
+  FiUser,
+  FiClock,
+  FiMessageSquare,
+  FiFeather,
+  FiSearch,
+} from 'react-icons/fi'
 import type { IconType } from 'react-icons'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
+import { openCommandPalette } from '@/shared/components/CommandPalette'
+import { NowPlayingBadge } from '@/shared/components/NowPlayingBadge'
 import { SPRING_SNAPPY } from '@/shared/motion/motion'
 
 const EASTER_EGG_CLICKS = 5
 const EASTER_EGG_WINDOW_MS = 1500
+const MOBILE_LONG_PRESS_MS = 650
 
 const navItems = [
   { href: '/', icon: FiHome, label: 'Home' },
   { href: '/chat', icon: FiMessageSquare, label: '青砚' },
   { href: '/projects', icon: FiLayers, label: 'Projects' },
+  { href: '/notes', icon: FiFeather, label: '随记' },
   { href: '/experience', icon: FiClock, label: 'Experience' },
   { href: '/about', icon: FiUser, label: 'About' },
 ]
+
+function matchesPath(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/'
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
 
 function NavIcon({
   href,
@@ -36,6 +54,7 @@ function NavIcon({
     <Link
       href={href}
       aria-label={label}
+      aria-current={active ? 'page' : undefined}
       onMouseEnter={() => setShow(true)}
       onMouseLeave={() => setShow(false)}
       className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-300 ${
@@ -82,16 +101,83 @@ function MobileNavItem({
   icon: Icon,
   label,
   active,
+  enableOwnerTrigger,
+  onOwnerTrigger,
 }: {
   href: string
   icon: IconType
   label: string
   active: boolean
+  enableOwnerTrigger?: boolean
+  onOwnerTrigger?: () => void
 }) {
+  const tapTimesRef = useRef<number[]>([])
+  const pressTimerRef = useRef<number | null>(null)
+  const pressOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const triggeredLongPressRef = useRef(false)
+
+  const clearLongPress = () => {
+    if (pressTimerRef.current !== null) {
+      window.clearTimeout(pressTimerRef.current)
+      pressTimerRef.current = null
+    }
+    pressOriginRef.current = null
+  }
+
+  useEffect(() => clearLongPress, [])
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    if (!enableOwnerTrigger || !onOwnerTrigger) return
+    triggeredLongPressRef.current = false
+    pressOriginRef.current = { x: e.clientX, y: e.clientY }
+    pressTimerRef.current = window.setTimeout(() => {
+      pressTimerRef.current = null
+      triggeredLongPressRef.current = true
+      onOwnerTrigger()
+    }, MOBILE_LONG_PRESS_MS)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    if (!pressOriginRef.current) return
+    const dx = Math.abs(e.clientX - pressOriginRef.current.x)
+    const dy = Math.abs(e.clientY - pressOriginRef.current.y)
+    if (dx > 10 || dy > 10) {
+      clearLongPress()
+    }
+  }
+
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (triggeredLongPressRef.current) {
+      e.preventDefault()
+      triggeredLongPressRef.current = false
+      return
+    }
+    // 已在当前页时连续快点 5 次底部当前激活图标也可唤醒站主入口，不触发任何视觉噪音
+    if (active && onOwnerTrigger) {
+      const now = Date.now()
+      tapTimesRef.current = [...tapTimesRef.current, now].filter(
+        t => now - t <= EASTER_EGG_WINDOW_MS
+      )
+      if (tapTimesRef.current.length >= EASTER_EGG_CLICKS) {
+        e.preventDefault()
+        tapTimesRef.current = []
+        onOwnerTrigger()
+      }
+    }
+  }
+
   return (
     <Link
       href={href}
-      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 transition-colors ${
+      aria-current={active ? 'page' : undefined}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onPointerLeave={clearLongPress}
+      onContextMenu={enableOwnerTrigger ? e => e.preventDefault() : undefined}
+      onClick={handleClick}
+      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 select-none transition-colors ${
         active ? 'text-white' : 'text-zinc-500 active:text-zinc-300'
       }`}
     >
@@ -109,6 +195,39 @@ function MobileNavItem({
   )
 }
 
+function CommandPaletteTrigger() {
+  const [show, setShow] = useState(false)
+
+  return (
+    <button
+      type="button"
+      onClick={openCommandPalette}
+      aria-label="打开命令面板 (⌘K)"
+      onMouseEnter={() => setShow(true)}
+      onMouseLeave={() => setShow(false)}
+      className="relative flex h-9 w-9 items-center justify-center rounded-xl text-zinc-500 transition-colors duration-300 hover:bg-white/[0.04] hover:text-zinc-200"
+    >
+      <FiSearch className="h-[17px] w-[17px]" />
+      <div
+        className={`
+          absolute left-full ml-3.5 px-3 py-1.5 rounded-lg
+          bg-zinc-900/95 border border-white/10 backdrop-blur-lg
+          text-[11px] font-medium text-zinc-200 whitespace-nowrap
+          inline-flex items-center gap-2
+          transition-all duration-200 ease-out pointer-events-none z-50
+          ${show ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-1'}
+        `}
+      >
+        <span>快捷搜索</span>
+        <kbd className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-zinc-400">
+          ⌘K
+        </kbd>
+        <div className="absolute right-full top-1/2 -translate-y-1/2 w-0 h-0 border-y-4 border-y-transparent border-r-4 border-r-zinc-900/95" />
+      </div>
+    </button>
+  )
+}
+
 function OwnerWorkspaceDot({ active }: { active: boolean }) {
   const [show, setShow] = useState(false)
 
@@ -116,6 +235,7 @@ function OwnerWorkspaceDot({ active }: { active: boolean }) {
     <Link
       href="/admin"
       aria-label="Private Workspace"
+      aria-current={active ? 'page' : undefined}
       onMouseEnter={() => setShow(true)}
       onMouseLeave={() => setShow(false)}
       className="group relative flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.04]"
@@ -174,25 +294,7 @@ function LogoEasterEgg({ isOwner }: { isOwner: boolean }) {
 export function NavSidebar() {
   const pathname = usePathname()
   const router = useRouter()
-  const [isOwner, setIsOwner] = useState(false)
-
-  // 客户端轻量探测 owner 会话：不破坏公开页静态渲染，未登录时不渲染任何入口元素
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/admin/session', { cache: 'no-store' })
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (!cancelled) {
-          setIsOwner(Boolean(data?.authenticated))
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setIsOwner(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [pathname])
+  const { isOwner } = useOwnerSession()
 
   // 键盘快捷键 ⌘⇧K / Ctrl+Shift+K 快捷进入私人控制台（或登录页）
   useEffect(() => {
@@ -206,41 +308,65 @@ export function NavSidebar() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOwner, router])
 
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === '/'
-    return pathname.startsWith(href)
+  const openOwnerPortal = () => {
+    router.push(isOwner ? '/admin' : '/admin/login')
   }
 
-  const isAdminActive = pathname.startsWith('/admin')
+  const isActive = (href: string) => matchesPath(pathname, href)
+  const isAdminActive = matchesPath(pathname, '/admin')
 
   return (
     <>
       {/* Desktop: left sidebar */}
       <LayoutGroup id="desktop-nav">
-        <nav className="hidden md:flex w-[68px] h-full border-r border-white/[0.06] bg-black/30 backdrop-blur-md flex-col items-center py-7 z-50 shrink-0">
+        <nav
+          aria-label="主导航"
+          className="hidden md:flex w-[68px] h-full border-r border-white/[0.06] bg-black/30 backdrop-blur-md flex-col items-center py-7 z-50 shrink-0"
+        >
           <LogoEasterEgg isOwner={isOwner} />
-          <div className="flex-1 flex flex-col items-center gap-4">
-            {navItems.slice(0, 4).map(item => (
+          <div className="flex-1 flex flex-col items-center gap-3.5">
+            {navItems.slice(0, 5).map(item => (
               <NavIcon key={item.href} {...item} active={isActive(item.href)} />
             ))}
           </div>
-          <div className="flex flex-col items-center gap-3 pb-2">
-            <NavIcon {...navItems[4]} active={isActive(navItems[4].href)} />
+          <div className="flex flex-col items-center gap-2.5 pb-2">
+            <CommandPaletteTrigger />
+            <NavIcon {...navItems[5]} active={isActive(navItems[5].href)} />
+            <NowPlayingBadge />
             {isOwner && <OwnerWorkspaceDot active={isAdminActive} />}
           </div>
         </nav>
       </LayoutGroup>
 
-      {/* Mobile: bottom navigation */}
+      {/* Mobile: bottom navigation（支持长按 Home 或连点 5 次当前激活项静默唤起站主入口） */}
       <LayoutGroup id="mobile-nav">
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-zinc-950/95 border-t border-white/[0.06] backdrop-blur-lg px-2 pb-[env(safe-area-inset-bottom)]">
+        <nav
+          aria-label="移动端主导航"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-zinc-950/95 border-t border-white/[0.06] backdrop-blur-lg px-1.5 pb-[env(safe-area-inset-bottom)]"
+        >
           {navItems.map(item => (
-            <MobileNavItem key={item.href} {...item} active={isActive(item.href)} />
+            <MobileNavItem
+              key={item.href}
+              {...item}
+              active={isActive(item.href)}
+              enableOwnerTrigger={item.href === '/'}
+              onOwnerTrigger={openOwnerPortal}
+            />
           ))}
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label="打开命令面板"
+            className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 text-zinc-500 active:text-zinc-200"
+          >
+            <FiSearch size={17} />
+            <span className="text-[9px] font-medium tracking-wide">搜索</span>
+          </button>
           {isOwner && (
             <Link
               href="/admin"
               aria-label="Private Workspace"
+              aria-current={isAdminActive ? 'page' : undefined}
               className="flex h-10 w-8 items-center justify-center"
             >
               <span

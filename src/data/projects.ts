@@ -61,6 +61,8 @@ export interface Project {
   homeFeatured?: boolean
   /** 关联的公开 GitHub 仓库（owner/repo），用于服务端拉取最新 Release（绝不展示 Star 与 commit 流水） */
   githubRepo?: string
+  /** 是否在服务端拉取 GitHub Releases（仅对实际发布 GitHub Release 的仓库启用，默认 true） */
+  trackReleases?: boolean
   /** 当 GitHub Release 仍为草稿或外网受限时的版本信息兜底 */
   fallbackRelease?: ProjectReleaseInfo
   /** 项目展示轮播媒体（支持真实界面截图或宣传视频） */
@@ -95,7 +97,6 @@ export const projects: Project[] = [
     tags: ['Next.js 16', 'FastAPI', 'MemOS', 'LanceDB', 'Gemini 4', 'SSE'],
     accent: 'text-blue-400',
     gradient: 'from-blue-500/40 via-indigo-500/30 to-transparent',
-    githubRepo: 'PGD618/my-web',
     links: [
       { label: 'Live Hub', url: 'https://www.pgdream.cn', icon: FiGlobe },
       { label: 'GitHub', url: 'https://github.com/PGD618/my-web', icon: FiGithub },
@@ -132,17 +133,17 @@ export const projects: Project[] = [
     homeFeatured: true,
     githubRepo: 'PGD618/Golden-Nanmu-Wood-Music',
     fallbackRelease: {
-      tagName: 'v0.3.0',
-      name: '金丝楠音乐 v0.3.0',
+      tagName: 'v0.3.1',
+      name: '金丝楠音乐 v0.3.1',
       publishedAt: '2026-12-19',
-      summary: '深浅双主题一键切换 · 独立设置与关于页 · 真实无损音频规格解析与 Hi-Res 详情卡 · 柔和音频淡入淡出',
+      summary: '修复后台全局快捷键延迟 · 修复后台切歌静音问题 · 深浅双主题与真实无损规格解析',
       highlights: [
+        '修复后台全局快捷键延迟：改为基于真实时钟调度，响应更稳定',
+        '修复后台切歌静音问题：确保系统托盘驻留连续播放稳定有声',
         '深浅双主题一键切换（「深檀黑金」↔「宣纸暖木」），Linux Wayland 同步切换原生标题栏配色',
-        '独立「设置」主页面与极简「关于」页面，支持一键检查 GitHub 新版本',
         'Rust lofty 真实无损音频规格解析与底栏 Hi-Res / FLAC 详情卡',
-        '侧边栏折叠、顶部全局搜索与基于余弦曲线的柔和音频淡入淡出',
       ],
-      htmlUrl: 'https://github.com/PGD618/Golden-Nanmu-Wood-Music/releases',
+      htmlUrl: 'https://github.com/PGD618/Golden-Nanmu-Wood-Music/releases/tag/v0.3.1',
       assets: [],
       source: 'fallback',
     },

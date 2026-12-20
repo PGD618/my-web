@@ -24,15 +24,29 @@ import {
   FiArrowUpRight,
   FiMessageCircle,
 } from 'react-icons/fi'
-import { tags, stats, hobbies, personality, goals, contacts } from '@/data/profile'
+import {
+  FAN_YEARS_BASE_YEAR,
+  tags,
+  getProfileStats,
+  getProfileHobbies,
+  personality,
+  goals,
+  contacts,
+} from '@/data/profile'
 
 const containerVariants = staggerContainer({ stagger: 0.065, delay: 0.12 })
 const itemVariants = fadeUpItem({ offset: 14, duration: 0.52 })
 const statCardVariants = scaleInItem({ scale: 0.94, y: 10, duration: 0.48 })
 const titleMask = maskRiseItem({ delay: 0.08, duration: 0.68 })
 
-export default function AboutPage() {
+export default function AboutPage({
+  currentYear = FAN_YEARS_BASE_YEAR,
+}: {
+  currentYear?: number
+}) {
   const [copiedValue, setCopiedValue] = useState<string | null>(null)
+  const stats = getProfileStats(currentYear)
+  const hobbies = getProfileHobbies(currentYear)
 
   const handleCopy = async (value: string) => {
     try {

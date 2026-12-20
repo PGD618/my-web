@@ -1,0 +1,358 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  FiCheck,
+  FiFeather,
+  FiGlobe,
+  FiLock,
+  FiRefreshCw,
+  FiSend,
+} from 'react-icons/fi'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
+import { SpotlightCard } from '@/shared/ui/SpotlightCard'
+import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
+import { parseMemoryTimestamp } from '@/features/admin/memoryFormat'
+import type {
+  AdminMemoItem,
+  AdminMemosResponse,
+  AdminMemoVisibility,
+} from '@/features/admin/types'
+
+const MAX_MEMO_LENGTH = 5000
+
+function formatMemoTime(raw: string | null): string {
+  const parsed = parseMemoryTimestamp(raw)
+  return parsed?.fullLabel ?? '刚刚'
+}
+
+export function MemosWidget() {
+  const router = useRouter()
+  const { setIsOwner } = useOwnerSession()
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const [configured, setConfigured] = useState<boolean | null>(null)
+  const [items, setItems] = useState<AdminMemoItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [draft, setDraft] = useState('')
+  const [visibility, setVisibility] = useState<AdminMemoVisibility>('PRIVATE')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [justPosted, setJustPosted] = useState(false)
+
+  const loadMemos = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const result = await fetchAdminJson('/api/admin/memos', router, () => setIsOwner(false))
+      if (result.kind === 'ok') {
+        const data = result.json as AdminMemosResponse
+        setConfigured(Boolean(data.configured))
+        setItems(Array.isArray(data.items) ? data.items : [])
+        setLoadError(data.error ?? null)
+      } else if (result.kind === 'http') {
+        setConfigured(true)
+        setLoadError(`随记加载失败（${result.status}）`)
+      }
+    } catch {
+      setConfigured(true)
+      setLoadError('无法连接 Memos 接口')
+    } finally {
+      setLoading(false)
+    }
+  }, [router, setIsOwner])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAdminJson('/api/admin/memos', router, () => setIsOwner(false))
+      .then(result => {
+        if (cancelled) return
+        if (result.kind === 'ok') {
+          const data = result.json as AdminMemosResponse
+          setConfigured(Boolean(data.configured))
+          setItems(Array.isArray(data.items) ? data.items : [])
+          setLoadError(data.error ?? null)
+        } else if (result.kind === 'http') {
+          setConfigured(true)
+          setLoadError(`随记加载失败（${result.status}）`)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setConfigured(true)
+          setLoadError('无法连接 Memos 接口')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [router, setIsOwner])
+
+  // 支持从 ⌘K 命令面板跳转到 /admin#quick-memo 自动滚动并聚焦输入框
+  useEffect(() => {
+    const focusIfHashMatches = () => {
+      if (window.location.hash === '#quick-memo') {
+        textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        textareaRef.current?.focus()
+      }
+    }
+    focusIfHashMatches()
+    window.addEventListener('hashchange', focusIfHashMatches)
+    return () => window.removeEventListener('hashchange', focusIfHashMatches)
+  }, [configured])
+
+  const submitMemo = async () => {
+    const trimmed = draft.trim()
+    if (!trimmed || submitting) return
+
+    setSubmitting(true)
+    setSubmitError(null)
+
+    try {
+      const res = await fetch('/api/admin/memos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: trimmed, visibility }),
+      })
+
+      if (res.status === 401 || res.status === 403) {
+        setIsOwner(false)
+        router.push('/admin/login')
+        return
+      }
+
+      const json = (await res.json().catch(() => ({}))) as {
+        item?: AdminMemoItem
+        error?: string
+      }
+
+      if (!res.ok) {
+        setSubmitError(json.error ?? `发布失败（${res.status}）`)
+        return
+      }
+
+      if (json.item) {
+        setItems(prev => [json.item as AdminMemoItem, ...prev].slice(0, 8))
+      } else {
+        void loadMemos()
+      }
+
+      setDraft('')
+      setJustPosted(true)
+      window.setTimeout(() => setJustPosted(false), 2000)
+    } catch {
+      setSubmitError('网络异常，请稍后重试')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault()
+      void submitMemo()
+    }
+  }
+
+  if (configured === false) {
+    return (
+      <div
+        id="quick-memo"
+        className="rounded-[28px] border border-dashed border-white/10 bg-zinc-900/25 p-6 backdrop-blur-md"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+              <FiFeather className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold tracking-wide text-zinc-200">
+                Memos 随手记
+              </h3>
+              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
+                Quick Capture &amp; Recent Feed
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
+            Unconfigured
+          </span>
+        </div>
+        <p className="text-xs font-light leading-relaxed text-zinc-500">
+          在服务端配置 Memos 地址与个人访问令牌后，即可在控制台直接速记并浏览最近动态。
+        </p>
+        <p className="mt-4 inline-block rounded-lg border border-white/5 bg-zinc-950/70 px-2.5 py-1 font-mono text-[10px] text-zinc-400">
+          配置 PRIVATE_MEMOS_URL 与 PRIVATE_MEMOS_TOKEN 后启用
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <SpotlightCard
+      glowColor="rgba(16, 185, 129, 0.1)"
+      className="rounded-[28px] border border-white/[0.07] bg-zinc-900/45 p-6 backdrop-blur-xl"
+    >
+      <div id="quick-memo" className="flex flex-col gap-5">
+        {/* 顶部标题栏 */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+              <FiFeather className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold tracking-wide text-white">
+                Memos 随手记
+              </h3>
+              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-500">
+                Quick Capture · Recent 8
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadMemos()}
+            disabled={loading}
+            aria-label="刷新随记"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.02] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 disabled:opacity-50"
+          >
+            <FiRefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+
+        {/* 快速记录输入区 */}
+        <div className="rounded-2xl border border-white/[0.08] bg-zinc-950/70 p-3.5 transition-colors focus-within:border-emerald-500/35">
+          <textarea
+            ref={textareaRef}
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={3}
+            maxLength={MAX_MEMO_LENGTH}
+            placeholder="记一条灵感、工程进展或待办… 支持 #标签（⌘Enter 发送）"
+            className="w-full resize-none bg-transparent text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+          />
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+            <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-zinc-900/80 p-0.5">
+              <button
+                type="button"
+                onClick={() => setVisibility('PRIVATE')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-mono transition-colors ${
+                  visibility === 'PRIVATE'
+                    ? 'bg-white/10 text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <FiLock className="h-2.5 w-2.5" />
+                PRIVATE
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibility('PUBLIC')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-mono transition-colors ${
+                  visibility === 'PUBLIC'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <FiGlobe className="h-2.5 w-2.5" />
+                PUBLIC
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {draft.length > 0 && (
+                <span className="font-mono text-[10px] tabular-nums text-zinc-600">
+                  {draft.length}/{MAX_MEMO_LENGTH}
+                </span>
+              )}
+              {justPosted && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+                  <FiCheck className="h-3 w-3" />
+                  已记录
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void submitMemo()}
+                disabled={submitting || !draft.trim()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-medium text-emerald-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiSend className="h-3 w-3" />
+                {submitting ? '写入中…' : '记录'}
+              </button>
+            </div>
+          </div>
+
+          {submitError && (
+            <p className="mt-2 text-[11px] text-amber-300/90">{submitError}</p>
+          )}
+        </div>
+
+        {/* 最近随记列表 */}
+        {loadError && (
+          <p className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-[11px] text-amber-300/90">
+            {loadError}
+          </p>
+        )}
+
+        {loading && items.length === 0 ? (
+          <div className="space-y-2.5 py-2">
+            {[0, 1, 2].map(i => (
+              <div
+                key={i}
+                className="h-14 animate-pulse rounded-2xl border border-white/[0.04] bg-white/[0.02]"
+              />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <p className="py-4 text-center text-xs font-light text-zinc-600">
+            暂无近期随记
+          </p>
+        ) : (
+          <ul className="divide-y divide-white/[0.05] rounded-2xl border border-white/[0.05] bg-zinc-950/45">
+            {items.map(memo => (
+              <li key={memo.name} className="px-4 py-3 transition-colors hover:bg-white/[0.02]">
+                <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs font-light leading-relaxed text-zinc-200">
+                  {memo.content}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] ${
+                        memo.visibility === 'PUBLIC'
+                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                          : 'border-white/[0.08] bg-white/[0.03] text-zinc-500'
+                      }`}
+                    >
+                      {memo.visibility}
+                    </span>
+                    {memo.tags.slice(0, 3).map(tag => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="font-mono text-[10px] tabular-nums text-zinc-600">
+                    {formatMemoTime(memo.createTime)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </SpotlightCard>
+  )
+}

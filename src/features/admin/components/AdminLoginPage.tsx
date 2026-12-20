@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 import {
   EASE_OUT,
   staggerContainer,
@@ -37,6 +38,7 @@ function resolveLoginError(status: number): string {
 
 export default function AdminLoginPage() {
   const router = useRouter()
+  const { setIsOwner } = useOwnerSession()
   const inputRef = useRef<HTMLInputElement>(null)
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -73,6 +75,7 @@ export default function AdminLoginPage() {
         return
       }
 
+      setIsOwner(true)
       router.push('/admin')
       router.refresh()
     } catch {

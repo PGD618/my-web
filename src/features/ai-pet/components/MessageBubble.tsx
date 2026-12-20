@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
@@ -20,7 +20,7 @@ interface MessageBubbleProps {
   isLast: boolean
   isStreaming: boolean
   streamStage: StreamStage
-  copiedIdx: number | null
+  isCopied: boolean
   onCopy: (idx: number, content: string) => void
   onRegenerate?: () => void
 }
@@ -66,13 +66,13 @@ function ThinkingIndicator({ stage }: { stage: StreamStage }) {
   )
 }
 
-export function MessageBubble({
+export const MessageBubble = memo(function MessageBubble({
   message,
   index,
   isLast,
   isStreaming,
   streamStage,
-  copiedIdx,
+  isCopied,
   onCopy,
   onRegenerate,
 }: MessageBubbleProps) {
@@ -122,6 +122,38 @@ export function MessageBubble({
           )}
         </div>
 
+        {/* 工具 / MCP 调用状态胶囊：位于回答正文上方，平滑反映 running -> done/error */}
+        {message.toolCalls && message.toolCalls.length > 0 && (
+          <div
+            aria-label="工具调用状态"
+            className="flex flex-wrap items-center gap-1.5 pt-0.5"
+          >
+            {message.toolCalls.map((tool, toolIdx) => {
+              const dotClass =
+                tool.state === 'running'
+                  ? 'bg-blue-400 animate-pulse shadow-[0_0_6px_rgba(96,165,250,0.8)]'
+                  : tool.state === 'done'
+                    ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]'
+                    : 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.75)]'
+
+              return (
+                <span
+                  key={`${tool.source}-${tool.name}-${toolIdx}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-zinc-300 backdrop-blur-sm"
+                >
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+                  <span className="font-light tracking-wide">{tool.label}</span>
+                  {tool.source && (
+                    <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-zinc-500">
+                      {tool.source}
+                    </span>
+                  )}
+                </span>
+              )
+            })}
+          </div>
+        )}
+
         {/* 主体内容：等待首字时展示阶段指示，流式期间逐字渲染 Markdown */}
         {waitingFirstChar ? (
           <ThinkingIndicator stage={streamStage} />
@@ -162,7 +194,6 @@ export function MessageBubble({
                           fill
                           sizes="64px"
                           className="object-cover object-top"
-                          unoptimized
                         />
                       </div>
                     )}
@@ -201,7 +232,7 @@ export function MessageBubble({
               aria-label="复制回答"
               className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-zinc-500 transition-colors hover:bg-white/[0.04] hover:text-zinc-200"
             >
-              {copiedIdx === index ? (
+              {isCopied ? (
                 <>
                   <FiCheck className="h-3 w-3 text-emerald-400" />
                   <span className="text-emerald-400">已复制</span>
@@ -230,4 +261,4 @@ export function MessageBubble({
       </div>
     </motion.article>
   )
-}
+})

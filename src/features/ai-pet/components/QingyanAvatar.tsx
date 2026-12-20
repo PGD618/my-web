@@ -37,9 +37,9 @@ export function QingyanAvatar({ size = 'sm', active = false }: QingyanAvatarProp
             alt={PERSONA.name}
             width={420}
             height={580}
+            sizes="128px"
             className="h-full w-full scale-[1.08] object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.65)]"
             priority
-            unoptimized
           />
         </motion.div>
 
@@ -68,8 +68,8 @@ export function QingyanAvatar({ size = 'sm', active = false }: QingyanAvatarProp
           alt={PERSONA.name}
           width={420}
           height={580}
+          sizes="36px"
           className="h-full w-full scale-[1.12] object-contain"
-          unoptimized
         />
       </div>
       {active && (

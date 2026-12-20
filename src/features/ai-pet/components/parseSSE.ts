@@ -1,3 +1,5 @@
+import type { ToolCallState, ToolCallStatus } from './types'
+
 /**
  * SSE 流的增量解析：把 reader.read() 读到的字节块转成一条条 `data:` 负载。
  *
@@ -14,12 +16,23 @@ export interface SSEParser {
   flush(): string[]
 }
 
+export type SSEEvent =
+  | { type: 'content'; content: string }
+  | { type: 'status'; status: string }
+  | { type: 'tool'; tool: ToolCallStatus }
+  | { type: 'projects'; projects: string[] }
+  | { type: 'error'; error: string }
+  | { type: 'done' }
+
+const VALID_TOOL_STATES = new Set<ToolCallState>(['running', 'done', 'error'])
+
 function extractData(lines: string[]): string[] {
   const result: string[] = []
   for (const raw of lines) {
     const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
-    if (!line.startsWith('data: ')) continue
-    const data = line.slice(6)
+    // 按 WHATWG SSE 规范：`data:` 后允许可选单个空格（兼容 `data:{...}` 与 `data: {...}`）
+    if (!/^data:/.test(line)) continue
+    const data = line.replace(/^data:\s?/, '')
     if (data === '[DONE]') continue
     result.push(data)
   }
@@ -44,4 +57,85 @@ export function createSSEParser(): SSEParser {
       return rest ? extractData([rest]) : []
     },
   }
+}
+
+function parseToolPayload(raw: unknown): ToolCallStatus | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const obj = raw as Record<string, unknown>
+
+  const name = typeof obj.name === 'string' ? obj.name.trim() : ''
+  if (!name) return null
+
+  const state = typeof obj.state === 'string' ? (obj.state.trim() as ToolCallState) : null
+  if (!state || !VALID_TOOL_STATES.has(state)) return null
+
+  const source = typeof obj.source === 'string' ? obj.source.trim() : ''
+  const label =
+    typeof obj.label === 'string' && obj.label.trim() ? obj.label.trim() : name
+
+  return { name, source, label, state }
+}
+
+/**
+ * 将单条 SSE `data:` 负载解析为类型安全的事件数组（兼容单帧同时包含多个字段的情况）。
+ */
+export function parseSSEEvents(raw: string): SSEEvent[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+  if (trimmed === '[DONE]') return [{ type: 'done' }]
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch {
+    return []
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return []
+  }
+
+  const obj = parsed as Record<string, unknown>
+  const events: SSEEvent[] = []
+
+  if (typeof obj.error === 'string' && obj.error) {
+    events.push({ type: 'error', error: obj.error })
+  }
+
+  if (obj.tool !== undefined) {
+    const tool = parseToolPayload(obj.tool)
+    if (tool) {
+      events.push({ type: 'tool', tool })
+    }
+  }
+
+  if (typeof obj.status === 'string' && obj.status) {
+    events.push({ type: 'status', status: obj.status })
+  }
+
+  if (typeof obj.content === 'string' && obj.content) {
+    events.push({ type: 'content', content: obj.content })
+  }
+
+  if (Array.isArray(obj.projects)) {
+    const projectIds = obj.projects.filter(
+      (id): id is string => typeof id === 'string' && id.trim().length > 0
+    )
+    if (projectIds.length > 0) {
+      events.push({ type: 'projects', projects: projectIds })
+    }
+  }
+
+  if (obj.done === true) {
+    events.push({ type: 'done' })
+  }
+
+  return events
+}
+
+/**
+ * 解析单条 SSE `data:` 负载，返回首个有效类型事件；无法识别时返回 null。
+ */
+export function parseSSEEvent(raw: string): SSEEvent | null {
+  return parseSSEEvents(raw)[0] ?? null
 }

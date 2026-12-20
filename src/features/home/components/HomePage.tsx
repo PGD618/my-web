@@ -1,8 +1,10 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 import {
   staggerContainer,
   fadeUpItem,
@@ -51,11 +53,22 @@ const secondaryNav = [
   },
 ]
 
-export default function HomePage() {
+export default function HomePage({
+  initialReleases,
+}: {
+  initialReleases?: Record<string, ProjectReleaseInfo>
+}) {
+  const router = useRouter()
+  const { isOwner } = useOwnerSession()
+  const footerClickTimesRef = useRef<number[]>([])
   const featuredWorks = projects.filter(p => p.homeFeatured).slice(0, 3)
-  const [releases, setReleases] = useState<Record<string, ProjectReleaseInfo>>({})
+  const hasInitialReleases = Boolean(initialReleases && Object.keys(initialReleases).length > 0)
+  const [releases, setReleases] = useState<Record<string, ProjectReleaseInfo>>(
+    initialReleases ?? {}
+  )
 
   useEffect(() => {
+    if (hasInitialReleases) return
     let cancelled = false
     fetch('/api/projects/releases', { cache: 'no-store' })
       .then(res => (res.ok ? res.json() : null))
@@ -70,7 +83,18 @@ export default function HomePage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [hasInitialReleases])
+
+  const handleFooterMarkTap = () => {
+    const now = Date.now()
+    footerClickTimesRef.current = [...footerClickTimesRef.current, now].filter(
+      t => now - t <= 1500
+    )
+    if (footerClickTimesRef.current.length >= 5) {
+      footerClickTimesRef.current = []
+      router.push(isOwner ? '/admin' : '/admin/login')
+    }
+  }
 
   return (
     <div className="relative h-full overflow-y-auto overflow-x-hidden bg-zinc-950 px-6 md:px-[5vw] py-[7vh] custom-scrollbar">
@@ -271,8 +295,16 @@ export default function HomePage() {
                           <p className="mt-1 text-[11px] font-mono text-zinc-500">{work.subtitle}</p>
                         </div>
                         <p className="line-clamp-2 text-xs font-light leading-relaxed text-zinc-400">
-                          {liveRelease?.summary || work.description}
+                          {work.description}
                         </p>
+                        {liveRelease?.summary && (
+                          <p className="line-clamp-1 rounded-xl border border-amber-400/15 bg-amber-500/[0.04] px-2.5 py-1.5 text-[11px] font-light text-zinc-400">
+                            <span className="mr-1.5 font-mono text-[10px] text-amber-300/90">
+                              {liveRelease.tagName}
+                            </span>
+                            {liveRelease.summary}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between border-t border-white/[0.05] pt-3.5">
@@ -331,12 +363,18 @@ export default function HomePage() {
           })}
         </section>
 
-        {/* ═══ 极简页脚 ═══ */}
+        {/* ═══ 极简页脚（移动端/桌面端均支持轻点 5 次标识进入私人控制台） ═══ */}
         <motion.footer
           variants={itemVariants}
           className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-6 text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-700"
         >
-          <span>PGD618.STUDIO · MAIN HUB</span>
+          <button
+            type="button"
+            onClick={handleFooterMarkTap}
+            className="text-left uppercase tracking-[0.22em] text-zinc-700 transition-colors hover:text-zinc-500"
+          >
+            PGD618.STUDIO · MAIN HUB
+          </button>
           <span>NEXT.JS · FASTAPI · MEMOS</span>
         </motion.footer>
       </motion.div>

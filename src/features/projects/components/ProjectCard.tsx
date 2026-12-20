@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { FiMessageCircle, FiTag, FiImage } from 'react-icons/fi'
@@ -45,10 +46,22 @@ export function ProjectCard({
   const effectiveRelease = release ?? project.fallbackRelease
   const preview = variant === 'featured' ? project.showcase?.[0] : undefined
 
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      onClick()
+    }
+  }
+
   return (
     <SpotlightCard
+      role="button"
+      tabIndex={0}
+      aria-label={`查看 ${project.title} 详情`}
       onClick={onClick}
-      className={`group ${v.card} ${isArchived ? 'bg-zinc-900/25 border-white/[0.05]' : ''}`}
+      onKeyDown={handleKeyDown}
+      className={`group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${v.card} ${isArchived ? 'bg-zinc-900/25 border-white/[0.05]' : ''}`}
       topHairline={false}
     >
       {/* 1px 极细主题顶光线条，归档项目自动降饱和以示区分 */}
@@ -108,7 +121,6 @@ export function ProjectCard({
                   fill
                   sizes="(max-width: 1024px) 90vw, 380px"
                   className="object-cover object-top"
-                  unoptimized
                 />
                 {project.showcase && project.showcase.length > 1 && (
                   <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full border border-white/12 bg-zinc-950/80 px-2.5 py-0.5 font-mono text-[10px] text-zinc-300 backdrop-blur-md">

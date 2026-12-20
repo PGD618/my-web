@@ -49,3 +49,119 @@ export interface PrivateAppView {
   icon: PrivateAppIcon
   accent: PrivateAppAccent
 }
+
+// ─── GET/POST /api/admin/memos ───
+
+export type AdminMemoVisibility = 'PRIVATE' | 'PUBLIC' | 'PROTECTED'
+
+export interface AdminMemoItem {
+  name: string
+  content: string
+  visibility: AdminMemoVisibility
+  createTime: string | null
+  updateTime: string | null
+  tags: string[]
+}
+
+export interface AdminMemosResponse {
+  configured: boolean
+  items: AdminMemoItem[]
+  error?: string
+}
+
+// ─── GET /api/admin/beecount ───
+
+export interface BeeCountLedgerSummary {
+  id: string
+  name: string
+  currency: string
+  transactionCount: number
+  incomeTotal: number
+  expenseTotal: number
+  balance: number
+}
+
+export interface BeeCountSummary {
+  ledgerCount: number
+  accountCount: number | null
+  currency: string
+  multiCurrency: boolean
+  totalTransactions: number
+  totalAssets: number | null
+  totalLiabilities: number | null
+  netWorth: number | null
+  ledgers: BeeCountLedgerSummary[]
+}
+
+export interface BeeCountCategoryRank {
+  id: string | null
+  name: string
+  total: number
+  txCount: number
+  pct: number
+}
+
+export interface BeeCountAnalytics {
+  period: string | null
+  transactionCount: number
+  incomeTotal: number
+  expenseTotal: number
+  netBalance: number
+  distinctDays: number
+  topCategories: BeeCountCategoryRank[]
+}
+
+export interface BeeCountAllocationSlice {
+  id: string
+  name: string
+  color: string
+  isUnassigned: boolean
+  value: number
+  actualPct: number
+  targetPct: number | null
+  diffPct: number | null
+  rebalanceDelta: number | null
+}
+
+export interface BeeCountAssetAllocation {
+  configured: boolean
+  baseCurrency: string
+  multiCurrency: boolean
+  total: number
+  maxDriftPct: number | null
+  needsRebalance: boolean
+  warningCount: number
+  slices: BeeCountAllocationSlice[]
+}
+
+export interface BeeCountResponse {
+  configured: boolean
+  fetchedAt?: string
+  summary?: BeeCountSummary | null
+  analytics?: BeeCountAnalytics | null
+  assetAllocation?: BeeCountAssetAllocation | null
+  partialErrors?: Record<string, string>
+}
+
+// ─── GET /api/admin/agent-status & POST /api/admin/ingest/sync ───
+
+export type HealthState = 'healthy' | 'degraded' | 'unknown'
+
+export interface AgentMcpServerStatus {
+  name: string
+  connected: boolean
+  toolCount?: number | null
+}
+
+export interface AgentStatusView {
+  online: boolean
+  supported: boolean
+  error?: string
+  lancedb: HealthState
+  fts5: HealthState
+  memos: HealthState
+  ragChunks: number | null
+  memoryCount: number | null
+  mcpServers: AgentMcpServerStatus[]
+  lastSyncAt: string | null
+}

@@ -9,20 +9,37 @@ export const OG_IMAGE_CONTENT_TYPE = 'image/png'
 const FONTS_DIR = path.join(process.cwd(), 'src', 'assets', 'fonts')
 const AVATAR_PATH = path.join(process.cwd(), 'public', 'avatar', 'pgd.png')
 
-async function loadAssets() {
-  const [serifFont, sansFont, monoFont, avatarBuf] = await Promise.all([
-    readFile(path.join(FONTS_DIR, 'og-noto-serif-sc.ttf')),
-    readFile(path.join(FONTS_DIR, 'og-noto-sans-sc.ttf')),
-    readFile(path.join(FONTS_DIR, 'og-geist-mono.ttf')),
-    readFile(AVATAR_PATH),
-  ])
+interface OgAssets {
+  serifFont: Buffer
+  sansFont: Buffer
+  monoFont: Buffer
+  avatarDataUrl: string
+}
 
-  return {
-    serifFont,
-    sansFont,
-    monoFont,
-    avatarDataUrl: `data:image/png;base64,${avatarBuf.toString('base64')}`,
+let cachedAssetsPromise: Promise<OgAssets> | null = null
+
+function loadAssets(): Promise<OgAssets> {
+  if (!cachedAssetsPromise) {
+    cachedAssetsPromise = (async () => {
+      const [serifFont, sansFont, monoFont, avatarBuf] = await Promise.all([
+        readFile(path.join(FONTS_DIR, 'og-noto-serif-sc.ttf')),
+        readFile(path.join(FONTS_DIR, 'og-noto-sans-sc.ttf')),
+        readFile(path.join(FONTS_DIR, 'og-geist-mono.ttf')),
+        readFile(AVATAR_PATH),
+      ])
+
+      return {
+        serifFont,
+        sansFont,
+        monoFont,
+        avatarDataUrl: `data:image/png;base64,${avatarBuf.toString('base64')}`,
+      }
+    })().catch(error => {
+      cachedAssetsPromise = null
+      throw error
+    })
   }
+  return cachedAssetsPromise
 }
 
 export async function renderSiteOgImage() {

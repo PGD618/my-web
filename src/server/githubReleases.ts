@@ -22,6 +22,13 @@ interface CacheEntry {
 }
 
 let cachedReleases: CacheEntry | null = null
+let inflightReleases: Promise<Record<string, ProjectReleaseInfo>> | null = null
+
+/** 仅供单元测试重置内存缓存使用 */
+export function clearReleasesCache(): void {
+  cachedReleases = null
+  inflightReleases = null
+}
 
 export function detectAssetPlatform(filename: string): ProjectReleaseAsset['platform'] {
   const lower = filename.toLowerCase()
@@ -134,15 +141,14 @@ export function parseReleaseNotes(
   }
 }
 
-/**
- * 解析 GitHub 官方 `releases.atom` XML 首条 Release：
- * 不走 api.github.com，不受匿名 60 req/hr 出口 IP 限流影响。
- */
-export function parseReleasesAtom(xml: string, repo: string): ProjectReleaseInfo | null {
-  const entryMatch = xml.match(/<entry>([\s\S]*?)<\/entry>/)
-  if (!entryMatch) return null
-  const entry = entryMatch[1]
+function isPrereleaseEntry(tagName: string, title: string): boolean {
+  return (
+    /-(alpha|beta|rc|pre|preview|dev|canary|nightly)([.\-_]?\d+)?$/i.test(tagName) ||
+    /\b(pre-?release|alpha|beta|rc\.?\d+)\b/i.test(title)
+  )
+}
 
+function parseAtomEntry(entry: string, repo: string): ProjectReleaseInfo | null {
   const linkHref = entry.match(/<link[^>]*href="([^"]+)"/)?.[1]
   const tagFromLink = linkHref?.match(/\/releases\/tag\/([^/?#"]+)/)?.[1]
   const tagFromId = entry.match(/<id>[^<]*\/([^/<]+)<\/id>/)?.[1]
@@ -155,9 +161,12 @@ export function parseReleasesAtom(xml: string, repo: string): ProjectReleaseInfo
   const contentEscaped = entry.match(/<content[^>]*>([\s\S]*?)<\/content>/)?.[1] ?? ''
   const html = decodeHtmlEntities(contentEscaped)
 
-  // 截取 <hr> 或「安装包说明」之前的更新主体
+  // 截取 <hr> 或「安装包说明 / Assets / Full Changelog」之前的更新主体（兼容标题内嵌套 <g-emoji>/<a> 等标签）
   const cutByHr = html.split(/<hr\s*\/?>/i)[0] ?? html
-  const cutByAssetsHeading = cutByHr.split(/<h[1-6][^>]*>[^<]*(安装包|下载说明)[^<]*<\/h[1-6]>/i)[0] ?? cutByHr
+  const cutByAssetsHeading =
+    cutByHr.split(
+      /<h[1-6][^>]*>(?:(?!<\/h[1-6]>)[\s\S])*(安装包|下载说明|assets|full changelog)(?:(?!<\/h[1-6]>)[\s\S])*<\/h[1-6]>/i
+    )[0] ?? cutByHr
 
   const bullets: string[] = []
   const shortTitles: string[] = []
@@ -177,7 +186,9 @@ export function parseReleasesAtom(xml: string, repo: string): ProjectReleaseInfo
 
   const highlights = bullets.slice(0, 5)
   const leadSummary = shortTitles.slice(0, 4).join(' · ')
-  const fallbackPlain = stripHtmlTags(cutByAssetsHeading.replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, ''))
+  const fallbackPlain = stripHtmlTags(
+    cutByAssetsHeading.replace(/<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/gi, '')
+  )
   const summary =
     leadSummary.length > 0
       ? leadSummary.length > 140
@@ -195,6 +206,29 @@ export function parseReleasesAtom(xml: string, repo: string): ProjectReleaseInfo
     assets: [],
     source: 'release',
   }
+}
+
+/**
+ * 解析 GitHub 官方 `releases.atom` XML：
+ * - 不走 api.github.com，不受匿名 60 req/hr 出口 IP 限流影响；
+ * - 默认跳过 pre-release 条目，优先选择首个正式稳定版（与 `/releases/latest` 行为一致）。
+ */
+export function parseReleasesAtom(
+  xml: string,
+  repo: string,
+  options: { includePrereleases?: boolean } = {}
+): ProjectReleaseInfo | null {
+  const entryRegex = /<entry>([\s\S]*?)<\/entry>/g
+  let match: RegExpExecArray | null
+  while ((match = entryRegex.exec(xml)) !== null) {
+    const parsed = parseAtomEntry(match[1], repo)
+    if (!parsed) continue
+    if (!options.includePrereleases && isPrereleaseEntry(parsed.tagName, parsed.name)) {
+      continue
+    }
+    return parsed
+  }
+  return null
 }
 
 export function summarizeReleaseBody(body: string | undefined, fallback: string): string {
@@ -240,7 +274,7 @@ async function fetchRepoRelease(
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers,
-      cache: 'no-store',
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
 
@@ -288,7 +322,7 @@ async function fetchRepoRelease(
   try {
     const atomRes = await fetch(`https://github.com/${repo}/releases.atom`, {
       headers: { 'User-Agent': 'PGD618-Studio-Hub' },
-      cache: 'no-store',
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     if (atomRes.ok) {
@@ -306,7 +340,7 @@ async function fetchRepoRelease(
   try {
     const tagRes = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=1`, {
       headers,
-      cache: 'no-store',
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     if (tagRes.ok) {
@@ -335,6 +369,7 @@ async function fetchRepoRelease(
 
 /**
  * 聚合所有「维护中且声明了 githubRepo / fallbackRelease」项目的 Release 信息。
+ * 内置 singleflight 并发去重，缓存过期瞬间多并发请求仅触发一次上游拉取。
  */
 export async function getActiveProjectReleases(
   now: number = Date.now()
@@ -343,30 +378,43 @@ export async function getActiveProjectReleases(
     return cachedReleases.data
   }
 
-  const targets = projects.filter(
-    p => p.maintenance === 'active' && (p.githubRepo || p.fallbackRelease)
-  )
+  if (inflightReleases) {
+    return inflightReleases
+  }
 
-  const entries = await Promise.all(
-    targets.map(async project => {
-      if (!project.githubRepo) {
-        return [project.id, project.fallbackRelease ?? null] as const
+  const task = (async () => {
+    const targets = projects.filter(
+      p =>
+        p.maintenance === 'active' &&
+        ((p.githubRepo && p.trackReleases !== false) || p.fallbackRelease)
+    )
+
+    const entries = await Promise.all(
+      targets.map(async project => {
+        if (!project.githubRepo || project.trackReleases === false) {
+          return [project.id, project.fallbackRelease ?? null] as const
+        }
+        const info = await fetchRepoRelease(project.githubRepo, project.fallbackRelease)
+        return [project.id, info] as const
+      })
+    )
+
+    const data: Record<string, ProjectReleaseInfo> = {}
+    for (const [id, info] of entries) {
+      if (info) {
+        data[id] = info
       }
-      const info = await fetchRepoRelease(project.githubRepo, project.fallbackRelease)
-      return [project.id, info] as const
-    })
-  )
-
-  const data: Record<string, ProjectReleaseInfo> = {}
-  for (const [id, info] of entries) {
-    if (info) {
-      data[id] = info
     }
-  }
 
-  cachedReleases = {
-    expiresAt: now + CACHE_TTL_MS,
-    data,
-  }
-  return data
+    cachedReleases = {
+      expiresAt: now + CACHE_TTL_MS,
+      data,
+    }
+    return data
+  })().finally(() => {
+    inflightReleases = null
+  })
+
+  inflightReleases = task
+  return task
 }

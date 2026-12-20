@@ -1,7 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Image from 'next/image'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiChevronLeft, FiChevronRight, FiMaximize2, FiX } from 'react-icons/fi'
 import type { ProjectMediaItem } from '@/data/projects'
@@ -12,16 +14,41 @@ export function ProjectShowcaseCarousel({ items }: { items: ProjectMediaItem[] }
   const [direction, setDirection] = useState(1)
   const [lightboxOpen, setLightboxOpen] = useState(false)
 
-  if (items.length === 0) return null
+  const count = items.length
+  const safeIndex = count > 0 && index < count ? index : 0
 
-  const safeIndex = index < items.length ? index : 0
+  const go = useCallback(
+    (next: number, dir: number) => {
+      if (count === 0) return
+      const wrapped = (next + count) % count
+      setDirection(dir)
+      setIndex(wrapped)
+    },
+    [count]
+  )
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setLightboxOpen(false)
+      } else if (e.key === 'ArrowLeft' && count > 1) {
+        e.preventDefault()
+        go(safeIndex - 1, -1)
+      } else if (e.key === 'ArrowRight' && count > 1) {
+        e.preventDefault()
+        go(safeIndex + 1, 1)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [lightboxOpen, count, safeIndex, go])
+
+  if (count === 0) return null
+
   const current = items[safeIndex]
-
-  const go = (next: number, dir: number) => {
-    const wrapped = (next + items.length) % items.length
-    setDirection(dir)
-    setIndex(wrapped)
-  }
 
   return (
     <div className="space-y-2.5">
@@ -37,7 +64,7 @@ export function ProjectShowcaseCarousel({ items }: { items: ProjectMediaItem[] }
 
           <div className="flex items-center gap-3 shrink-0">
             <span className="font-mono text-[10px] tabular-nums tracking-widest text-zinc-500">
-              {String(safeIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+              {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
             </span>
             {current.type === 'image' && (
               <button
@@ -84,14 +111,13 @@ export function ProjectShowcaseCarousel({ items }: { items: ProjectMediaItem[] }
                     fill
                     sizes="(max-width: 768px) 90vw, 720px"
                     className="object-cover object-top"
-                    unoptimized
                   />
                 </button>
               )}
             </motion.div>
           </AnimatePresence>
 
-          {items.length > 1 && (
+          {count > 1 && (
             <>
               <button
                 type="button"
@@ -119,7 +145,7 @@ export function ProjectShowcaseCarousel({ items }: { items: ProjectMediaItem[] }
             {current.caption}
           </p>
 
-          {items.length > 1 && (
+          {count > 1 && (
             <div className="flex items-center gap-1.5 shrink-0">
               {items.map((item, idx) => {
                 const active = idx === safeIndex
@@ -140,66 +166,111 @@ export function ProjectShowcaseCarousel({ items }: { items: ProjectMediaItem[] }
         </div>
       </div>
 
-      {/* 点击放大灯箱预览 */}
-      <AnimatePresence>
-        {lightboxOpen && current.type === 'image' && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setLightboxOpen(false)}
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-4 sm:p-8 backdrop-blur-md"
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(false)}
-              aria-label="关闭大图预览"
-              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-zinc-900/90 text-zinc-300 transition-colors hover:text-white"
-            >
-              <FiX className="h-4 w-4" />
-            </button>
-            <div
-              onClick={e => e.stopPropagation()}
-              className="relative w-full max-w-5xl overflow-hidden rounded-2xl border border-white/12 bg-zinc-950 shadow-2xl"
-            >
-              <div className="relative aspect-[16/10] w-full">
-                <Image
-                  src={current.src}
-                  alt={current.title}
-                  fill
-                  sizes="90vw"
-                  className="object-contain"
-                  unoptimized
+      {/* 嵌套 Radix Dialog Portal 至 document.body：完全脱离 .sheet-content transform 裁切，且 Esc 仅关灯箱不关外层抽屉 */}
+      <DialogPrimitive.Root open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <AnimatePresence>
+          {lightboxOpen && (
+            <DialogPrimitive.Portal forceMount>
+              <DialogPrimitive.Overlay asChild forceMount>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-md"
                 />
-              </div>
-              <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] px-5 py-3 text-xs text-zinc-400">
-                <span>
-                  <strong className="font-medium text-zinc-200">{current.title}</strong> · {current.caption}
-                </span>
-                {items.length > 1 && (
-                  <div className="flex items-center gap-2 shrink-0">
+              </DialogPrimitive.Overlay>
+
+              <DialogPrimitive.Content
+                asChild
+                forceMount
+                aria-modal="true"
+                onEscapeKeyDown={e => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setLightboxOpen(false)
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  onClick={() => setLightboxOpen(false)}
+                  className="fixed inset-0 z-[121] flex items-center justify-center p-4 sm:p-8 outline-none"
+                >
+                  <VisuallyHidden>
+                    <DialogPrimitive.Title>{current.title} 大图预览</DialogPrimitive.Title>
+                    <DialogPrimitive.Description>{current.caption}</DialogPrimitive.Description>
+                  </VisuallyHidden>
+
+                  <DialogPrimitive.Close asChild>
                     <button
                       type="button"
-                      onClick={() => go(safeIndex - 1, -1)}
-                      className="rounded-lg border border-white/10 px-2.5 py-1 text-zinc-300 hover:border-white/25 hover:text-white"
+                      aria-label="关闭大图预览"
+                      className="absolute right-5 top-5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-zinc-900/90 text-zinc-300 transition-colors hover:text-white"
                     >
-                      上一张
+                      <FiX className="h-4 w-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => go(safeIndex + 1, 1)}
-                      className="rounded-lg border border-white/10 px-2.5 py-1 text-zinc-300 hover:border-white/25 hover:text-white"
-                    >
-                      下一张
-                    </button>
+                  </DialogPrimitive.Close>
+
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    className="relative w-full max-w-5xl overflow-hidden rounded-2xl border border-white/12 bg-zinc-950 shadow-2xl"
+                  >
+                    <div className="relative aspect-[16/10] w-full bg-zinc-950">
+                      {current.type === 'video' ? (
+                        <video
+                          src={current.src}
+                          poster={current.poster}
+                          controls
+                          playsInline
+                          className="h-full w-full object-contain bg-black"
+                        />
+                      ) : (
+                        <Image
+                          src={current.src}
+                          alt={current.title}
+                          fill
+                          sizes="92vw"
+                          className="object-contain"
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] px-5 py-3 text-xs text-zinc-400">
+                      <span className="min-w-0 flex-1">
+                        <strong className="font-medium text-zinc-200">{current.title}</strong> · {current.caption}
+                      </span>
+                      {count > 1 && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                            {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => go(safeIndex - 1, -1)}
+                            className="rounded-lg border border-white/10 px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+                          >
+                            上一张
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => go(safeIndex + 1, 1)}
+                            className="rounded-lg border border-white/10 px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/25 hover:text-white"
+                          >
+                            下一张
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                </motion.div>
+              </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+          )}
+        </AnimatePresence>
+      </DialogPrimitive.Root>
     </div>
   )
 }

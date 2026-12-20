@@ -1,5 +1,14 @@
 // AI 宠物对话的消息类型，前端对话框和 /api/chat 路由共用。
 
+export type ToolCallState = 'running' | 'done' | 'error'
+
+export interface ToolCallStatus {
+  name: string
+  source: string
+  label: string
+  state: ToolCallState
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
@@ -8,8 +17,12 @@ export interface ChatMessage {
   timestamp?: string
   /** 回答中关联的站内项目 ID（仅用于前端渲染可点击的站内直达项目卡片，不回传给后端） */
   projectIds?: string[]
+  /** 本轮回答期间触发的工具/MCP 调用状态（仅用于前端渲染极简状态胶囊，不回传给后端） */
+  toolCalls?: ToolCallStatus[]
 }
 
 export interface ChatRequest {
   messages: ChatMessage[]
+  /** 按标签页持久化的轻量会话 ID，供 agent 保持短时会话连续性 */
+  sessionId?: string
 }

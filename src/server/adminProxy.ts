@@ -16,11 +16,15 @@ export async function proxyToAgent(
     method?: string
     body?: string
     allowedQueryParams?: readonly string[]
+    /** 调用方已完成 owner 校验时可跳过重复 JWT 验签，默认仍执行校验以保证纵深安全 */
+    skipAuthCheck?: boolean
   }
 ): Promise<NextResponse> {
-  const role = await getRole(req)
-  if (role !== 'owner') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!init?.skipAuthCheck) {
+    const role = await getRole(req)
+    if (role !== 'owner') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
   }
 
   try {

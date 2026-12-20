@@ -1,7 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useOwnerSession } from '@/shared/auth/OwnerSessionProvider'
 import {
   FiCheck,
   FiClock,
@@ -95,6 +97,13 @@ function DeleteMemoryButton({
  * 青砚记忆库：展示「青砚眼中的你」叙事印象、MemOS 纠错反馈入口与按日期归组的原始记忆档案。
  */
 export function AdminMemoriesClient() {
+  const router = useRouter()
+  const { setIsOwner } = useOwnerSession()
+
+  useEffect(() => {
+    setIsOwner(true)
+  }, [setIsOwner])
+
   const { data, setData, loading, error, reload } = useAdminResource<MemosMemory[]>(
     '/api/admin/memories',
     json => json.items ?? []
@@ -125,24 +134,61 @@ export function AdminMemoriesClient() {
     [confirmDeleteId, items]
   )
 
-  // 一条展示可能折叠了几条相似记忆：删除时整组一并删，避免旧条目“冒出来”。
+  // 一条展示可能折叠了几条相似记忆：优先删折叠项再删主条目；
+  // 若中途部分失败，立刻从本地状态剔除已成功删除的 ID，避免重试时对已删条目重复请求或展示过时计数。
   async function handleDelete(id: string) {
     const target = items.find(item => item.id === id)
-    const ids = [id, ...(target?.duplicate_ids ?? [])]
+    const ids = [...(target?.duplicate_ids ?? []), id]
+    const succeededIds = new Set<string>()
+
+    const syncDeletedToState = () => {
+      if (succeededIds.size === 0) return
+      setData(prev => {
+        if (!prev) return prev
+        const next: MemosMemory[] = []
+        for (const item of prev) {
+          if (item.id !== id) {
+            next.push(item)
+            continue
+          }
+          const remaining = [item.id, ...(item.duplicate_ids ?? [])].filter(
+            memId => !succeededIds.has(memId)
+          )
+          if (remaining.length > 0) {
+            next.push({
+              ...item,
+              id: remaining[0],
+              duplicate_ids: remaining.slice(1),
+            })
+          }
+        }
+        return next
+      })
+    }
+
     await run(
       id,
       async () => {
-        for (const memoryId of ids) {
-          const res = await fetch(`/api/admin/memories/${encodeURIComponent(memoryId)}`, {
-            method: 'DELETE',
-          })
-          if (!res.ok) return res
+        try {
+          for (const memoryId of ids) {
+            const res = await fetch(`/api/admin/memories/${encodeURIComponent(memoryId)}`, {
+              method: 'DELETE',
+            })
+            if (!res.ok) {
+              syncDeletedToState()
+              return res
+            }
+            succeededIds.add(memoryId)
+          }
+          return new Response(null, { status: 200 })
+        } catch (err) {
+          syncDeletedToState()
+          throw err
         }
-        return new Response(null, { status: 200 })
       },
       {
         networkError: '删除失败，请重试',
-        onSuccess: () => setData(prev => (prev ?? []).filter(item => item.id !== id)),
+        onSuccess: syncDeletedToState,
       }
     )
     setConfirmDeleteId(null)
@@ -154,6 +200,11 @@ export function AdminMemoriesClient() {
     setError('narrative', null)
     try {
       const res = await fetch('/api/admin/memories/narrative?refresh=true')
+      if (res.status === 401 || res.status === 403) {
+        setIsOwner(false)
+        router.push('/admin/login')
+        return
+      }
       if (res.ok) {
         narrative.setData(await res.json())
       } else if (res.status === 504) {
@@ -179,6 +230,11 @@ export function AdminMemoriesClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: feedback.trim() }),
       })
+      if (res.status === 401 || res.status === 403) {
+        setIsOwner(false)
+        router.push('/admin/login')
+        return
+      }
       if (!res.ok) {
         setError('feedback', `发送失败（${res.status}）`)
         return

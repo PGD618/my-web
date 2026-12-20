@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSSEParser } from './parseSSE'
+import { createSSEParser, parseSSEEvent, parseSSEEvents } from './parseSSE'
 
 const encode = (s: string) => new TextEncoder().encode(s)
 
@@ -33,5 +33,120 @@ describe('createSSEParser', () => {
 
     expect(parser.push(encode('data: {"content":"末行"}'))).toEqual([])
     expect(parser.flush()).toEqual(['{"content":"末行"}'])
+  })
+
+  it('遵循 WHATWG SSE 规范，支持 data: 后无空格或仅去除首个空格', () => {
+    const parser = createSSEParser()
+
+    const out = parser.push(
+      encode('data:{"content":"紧贴"}\ndata:  {"content":"保留前导空格"}\ndata:[DONE]\n')
+    )
+    expect(out).toEqual(['{"content":"紧贴"}', ' {"content":"保留前导空格"}'])
+  })
+})
+
+describe('parseSSEEvent / parseSSEEvents', () => {
+  it('正确解析 tool 状态帧（running / done / error）', () => {
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          tool: {
+            name: 'beecount_monthly_summary',
+            source: 'BeeCount',
+            label: '查询本月消费统计',
+            state: 'running',
+          },
+        })
+      )
+    ).toEqual({
+      type: 'tool',
+      tool: {
+        name: 'beecount_monthly_summary',
+        source: 'BeeCount',
+        label: '查询本月消费统计',
+        state: 'running',
+      },
+    })
+
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          tool: {
+            name: 'memos_search',
+            source: 'Memos',
+            label: '检索公开随记',
+            state: 'done',
+          },
+        })
+      )
+    ).toEqual({
+      type: 'tool',
+      tool: {
+        name: 'memos_search',
+        source: 'Memos',
+        label: '检索公开随记',
+        state: 'done',
+      },
+    })
+
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          tool: {
+            name: 'beecount_asset_allocation',
+            source: 'BeeCount',
+            label: '拉取资产配置',
+            state: 'error',
+          },
+        })
+      )
+    ).toEqual({
+      type: 'tool',
+      tool: {
+        name: 'beecount_asset_allocation',
+        source: 'BeeCount',
+        label: '拉取资产配置',
+        state: 'error',
+      },
+    })
+  })
+
+  it('忽略非法的 tool 状态或缺失 name 的载荷', () => {
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          tool: { name: 'foo', source: 'MCP', label: 'bad', state: 'unknown' },
+        })
+      )
+    ).toBeNull()
+
+    expect(
+      parseSSEEvent(
+        JSON.stringify({
+          tool: { name: '  ', source: 'MCP', label: 'missing', state: 'running' },
+        })
+      )
+    ).toBeNull()
+  })
+
+  it('兼容 content / status / projects / error / done 多类事件帧', () => {
+    expect(parseSSEEvent('{"status":"thinking"}')).toEqual({
+      type: 'status',
+      status: 'thinking',
+    })
+    expect(parseSSEEvent('{"content":"青砚在此"}')).toEqual({
+      type: 'content',
+      content: '青砚在此',
+    })
+    expect(parseSSEEvent('{"projects":["zenith-hub","golden-nanmu-music"]}')).toEqual({
+      type: 'projects',
+      projects: ['zenith-hub', 'golden-nanmu-music'],
+    })
+    expect(parseSSEEvent('{"error":"超时"}')).toEqual({
+      type: 'error',
+      error: '超时',
+    })
+    expect(parseSSEEvent('[DONE]')).toEqual({ type: 'done' })
+    expect(parseSSEEvents('not-json')).toEqual([])
   })
 })

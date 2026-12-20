@@ -27,6 +27,9 @@ export function getRouteTransitionKind(
   if (nextPathname === '/projects' || nextPathname.startsWith('/projects/')) {
     return 'blueprint'
   }
+  if (nextPathname === '/notes' || nextPathname.startsWith('/notes/')) {
+    return 'unfurl'
+  }
   if (nextPathname === '/experience' || nextPathname.startsWith('/experience/')) {
     return 'unfurl'
   }

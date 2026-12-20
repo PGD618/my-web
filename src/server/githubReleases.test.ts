@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  clearReleasesCache,
   detectAssetPlatform,
   formatAssetLabel,
+  getActiveProjectReleases,
   parseReleaseNotes,
   parseReleasesAtom,
   summarizeReleaseBody,
@@ -9,6 +11,12 @@ import {
 import { getProjectById, projects } from '@/data/projects'
 
 describe('githubReleases helpers', () => {
+  afterEach(() => {
+    clearReleasesCache()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
   it('正确识别 Windows / macOS / Linux 安装包平台并过滤内部更新包', () => {
     expect(detectAssetPlatform('_0.3.0_x64-setup.exe')).toBe('Windows')
     expect(detectAssetPlatform('_0.3.0_x64_zh-CN.msi')).toBe('Windows')
@@ -45,9 +53,16 @@ describe('githubReleases helpers', () => {
     expect(summarizeReleaseBody('', 'fallback')).toBe('fallback')
   })
 
-  it('在 api.github.com 限流时能从 releases.atom 准确解析最新版本与更新要点', () => {
+  it('在 api.github.com 限流时能从 releases.atom 准确解析最新版本，跳过 pre-release 且处理标题内嵌 HTML 标签', () => {
     const atomXml = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1187917994/v0.4.0-beta.1</id>
+    <updated>2026-12-20T08:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PGD618/Golden-Nanmu-Wood-Music/releases/tag/v0.4.0-beta.1"/>
+    <title>金丝楠音乐 v0.4.0-beta.1</title>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Beta testing&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <id>tag:github.com,2008:Repository/1187917994/v0.3.1</id>
     <updated>2026-12-19T08:32:17Z</updated>
@@ -58,8 +73,7 @@ describe('githubReleases helpers', () => {
 &lt;li&gt;&lt;strong&gt;修复后台全局快捷键延迟&lt;/strong&gt;：改为基于真实时钟调度&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;修复后台切歌静音问题&lt;/strong&gt;：确保托盘连续播放稳定有声&lt;/li&gt;
 &lt;/ul&gt;
-&lt;hr&gt;
-&lt;h3&gt;📦 安装包说明&lt;/h3&gt;
+&lt;h3&gt;&lt;a class="anchor" href="#assets"&gt;&lt;/a&gt;&lt;g-emoji&gt;📦&lt;/g-emoji&gt; 安装包说明&lt;/h3&gt;
 &lt;ul&gt;&lt;li&gt;Windows: exe&lt;/li&gt;&lt;/ul&gt;</content>
   </entry>
 </feed>`
@@ -74,15 +88,50 @@ describe('githubReleases helpers', () => {
       '修复后台切歌静音问题：确保托盘连续播放稳定有声',
     ])
   })
+
+  it('并发调用 getActiveProjectReleases 时通过 singleflight 去重，且不轮询无 Release 的 zenith-hub', async () => {
+    const fetchMock = vi.fn(async (input: string | URL) => {
+      const url = String(input)
+      expect(url).not.toContain('PGD618/my-web')
+      await new Promise(resolve => setTimeout(resolve, 15))
+      return new Response(
+        JSON.stringify({
+          tag_name: 'v0.3.1',
+          name: '金丝楠音乐 v0.3.1',
+          published_at: '2026-12-19T08:32:17Z',
+          body: '- **修复后台切歌静音问题**：持续稳定播放',
+          html_url: 'https://github.com/PGD618/Golden-Nanmu-Wood-Music/releases/tag/v0.3.1',
+          assets: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const [r1, r2, r3] = await Promise.all([
+      getActiveProjectReleases(10_000),
+      getActiveProjectReleases(10_000),
+      getActiveProjectReleases(10_000),
+    ])
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(r1['golden-nanmu-music']?.tagName).toBe('v0.3.1')
+    expect(r2).toEqual(r1)
+    expect(r3).toEqual(r1)
+  })
 })
 
 describe('projects catalog maintenance state', () => {
-  it('区分维护中与不再维护项目，并避免在静态简介中写死旧版本号', () => {
+  it('区分维护中与不再维护项目，zenith-hub 不再挂无效 release 轮询，金丝楠兜底版本已对齐 v0.3.1', () => {
     const nanmu = getProjectById('golden-nanmu-music')
     expect(nanmu?.maintenance).toBe('active')
     expect(nanmu?.description).not.toMatch(/v0\.\d+\.\d+/)
+    expect(nanmu?.fallbackRelease?.tagName).toBe('v0.3.1')
 
-    expect(getProjectById('zenith-hub')?.maintenance).toBe('active')
+    const zenith = getProjectById('zenith-hub')
+    expect(zenith?.maintenance).toBe('active')
+    expect(zenith?.githubRepo).toBeUndefined()
+
     expect(getProjectById('spirit-ai-workflow')?.maintenance).toBe('active')
     expect(getProjectById('pp-diary')?.maintenance).toBe('archived')
     expect(getProjectById('aitourjin')?.maintenance).toBe('archived')

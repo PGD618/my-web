@@ -1,6 +1,9 @@
 ﻿import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import ProjectsPage from '@/features/projects/ProjectsPage'
+import { getActiveProjectReleases } from '@/server/githubReleases'
+
+export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'Projects',
@@ -12,10 +15,12 @@ export const metadata: Metadata = {
   },
 }
 
-export default function Page() {
+export default async function Page() {
+  const initialReleases = await getActiveProjectReleases().catch(() => ({}))
+
   return (
     <Suspense fallback={<div className="h-full bg-zinc-950" aria-busy="true" />}>
-      <ProjectsPage />
+      <ProjectsPage initialReleases={initialReleases} />
     </Suspense>
   )
 }

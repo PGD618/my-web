@@ -55,6 +55,7 @@ async function handle(req: NextRequest, { params }: Context) {
     method: req.method,
     body,
     allowedQueryParams: match.route.allowedQueryParams,
+    skipAuthCheck: true,
   })
 }
 

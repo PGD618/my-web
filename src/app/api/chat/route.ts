@@ -14,6 +14,11 @@ const MAX_HISTORY_MESSAGES = 100
 const MAX_TOTAL_HISTORY_CHARS = 80_000
 const MAX_TIMESTAMP_LENGTH = 64
 const MAX_BODY_BYTES = 160 * 1024
+/** 上游首包 / 建连超时（拿到响应头即清除，不截断正常的长流式回复） */
+const CHAT_CONNECT_TIMEOUT_MS = 20_000
+
+const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
+const SESSION_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json',
@@ -34,9 +39,19 @@ function jsonError(error: string, status: number, extraHeaders?: Record<string, 
   })
 }
 
+function isValidIsoTimestamp(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_TIMESTAMP_LENGTH &&
+    ISO_8601_RE.test(value) &&
+    Number.isFinite(Date.parse(value))
+  )
+}
+
 export async function POST(req: NextRequest) {
   try {
-    if (!verifySameOrigin(req)) {
+    if (!verifySameOrigin(req, { requireExplicitOrigin: true })) {
       return jsonError('Forbidden', 403)
     }
 
@@ -72,10 +87,8 @@ export async function POST(req: NextRequest) {
       return jsonError('Invalid JSON payload', 400)
     }
 
-    const rawMessages =
-      parsed && typeof parsed === 'object' && 'messages' in parsed
-        ? (parsed as { messages?: unknown }).messages
-        : undefined
+    const parsedObj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
+    const rawMessages = parsedObj?.messages
 
     if (!Array.isArray(rawMessages) || rawMessages.length === 0) {
       return jsonError('Messages are required', 400)
@@ -83,6 +96,16 @@ export async function POST(req: NextRequest) {
 
     if (rawMessages.length > MAX_HISTORY_MESSAGES + 1) {
       return jsonError(`Too many messages (max ${MAX_HISTORY_MESSAGES + 1})`, 400)
+    }
+
+    // 校验可选 sessionId（前端按标签页持久化，透传给 my-web-agent 保持会话连续性）
+    const rawSessionId = parsedObj?.sessionId ?? parsedObj?.session_id
+    let cleanSessionId: string | undefined
+    if (rawSessionId !== undefined && rawSessionId !== null && rawSessionId !== '') {
+      if (typeof rawSessionId !== 'string' || !SESSION_ID_RE.test(rawSessionId)) {
+        return jsonError('Invalid sessionId', 400)
+      }
+      cleanSessionId = rawSessionId
     }
 
     // 严格校验并清洗每条消息：仅接受 user / assistant，杜绝伪造 system 角色或超长注入载荷
@@ -112,7 +135,10 @@ export async function POST(req: NextRequest) {
       }
 
       const sanitized: ChatMessage = { role: msgRole, content }
-      if (typeof timestamp === 'string' && timestamp.length > 0 && timestamp.length <= MAX_TIMESTAMP_LENGTH) {
+      if (timestamp !== undefined && timestamp !== null) {
+        if (!isValidIsoTimestamp(timestamp)) {
+          return jsonError('Invalid message timestamp', 400)
+        }
         sanitized.timestamp = timestamp
       }
       cleanMessages.push(sanitized)
@@ -132,6 +158,7 @@ export async function POST(req: NextRequest) {
 
     const encoder = new TextEncoder()
     let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null
+    let upstreamController: AbortController | null = null
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -139,14 +166,40 @@ export async function POST(req: NextRequest) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`))
         }
 
+        const localController = new AbortController()
+        upstreamController = localController
+        let connectTimedOut = false
+
+        const onClientAbort = () => localController.abort()
+        if (req.signal.aborted) {
+          localController.abort()
+        } else {
+          req.signal.addEventListener('abort', onClientAbort, { once: true })
+        }
+
+        const connectTimer = setTimeout(() => {
+          connectTimedOut = true
+          localController.abort()
+        }, CHAT_CONNECT_TIMEOUT_MS)
+
         try {
           enqueueEvent({ status: 'retrieving' })
 
-          const agentResponse = await fetchAgent('/chat', {
-            method: 'POST',
-            body: JSON.stringify({ message: trimmedContent, role, history }),
-            signal: req.signal,
-          })
+          let agentResponse: Response
+          try {
+            agentResponse = await fetchAgent('/chat', {
+              method: 'POST',
+              body: JSON.stringify({
+                message: trimmedContent,
+                role,
+                history,
+                ...(cleanSessionId ? { session_id: cleanSessionId } : {}),
+              }),
+              signal: localController.signal,
+            })
+          } finally {
+            clearTimeout(connectTimer)
+          }
 
           if (!agentResponse.ok || !agentResponse.body) {
             throw new Error(`AI agent request failed: ${agentResponse.status}`)
@@ -162,7 +215,8 @@ export async function POST(req: NextRequest) {
           }
           controller.close()
         } catch (error) {
-          if (req.signal.aborted) {
+          clearTimeout(connectTimer)
+          if (req.signal.aborted && !connectTimedOut) {
             try {
               controller.close()
             } catch {
@@ -172,14 +226,19 @@ export async function POST(req: NextRequest) {
           }
           console.error('Chat API stream error:', error)
           try {
-            enqueueEvent({ error: '服务暂时不可用，请稍后重试' })
+            enqueueEvent({
+              error: connectTimedOut ? '对话服务响应超时，请稍后重试' : '服务暂时不可用，请稍后重试',
+            })
             controller.close()
           } catch {
             // controller already closed
           }
+        } finally {
+          req.signal.removeEventListener('abort', onClientAbort)
         }
       },
       async cancel() {
+        upstreamController?.abort()
         try {
           await upstreamReader?.cancel()
         } catch {
