@@ -22,6 +22,7 @@ import { LogoutButton } from '@/features/admin/components/LogoutButton'
 import { ErrorBanner } from '@/features/admin/components/ErrorBanner'
 import { MemosWidget } from '@/features/admin/components/MemosWidget'
 import { BeeCountWidget } from '@/features/admin/components/BeeCountWidget'
+import { MailWidget } from '@/features/admin/components/MailWidget'
 import { AgentControlCard } from '@/features/admin/components/AgentControlCard'
 import { fetchAdminJson } from '@/features/admin/hooks/useAdminResource'
 import type {
@@ -101,10 +102,14 @@ export function AdminDashboardClient({
   privateApps,
   memosConfigured = false,
   beecountConfigured = false,
+  mailConfigured = false,
+  mailAppUrl = null,
 }: {
   privateApps: PrivateAppView[]
   memosConfigured?: boolean
   beecountConfigured?: boolean
+  mailConfigured?: boolean
+  mailAppUrl?: string | null
 }) {
   const [memoryCount, setMemoryCount] = useState<number | undefined>(undefined)
   const [appProbes, setAppProbes] = useState<Record<string, PrivateAppProbeResult>>({})
@@ -202,6 +207,8 @@ export function AdminDashboardClient({
             <MemosWidget initialConfigured={memosConfigured} externalUrl={memosAppUrl} />
             <BeeCountWidget initialConfigured={beecountConfigured} />
           </div>
+
+          <MailWidget initialConfigured={mailConfigured} externalUrl={mailAppUrl} />
         </section>
 
         {/* ═══ 青砚与记忆中枢 ═══ */}

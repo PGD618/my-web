@@ -143,6 +143,55 @@ export interface BeeCountResponse {
   partialErrors?: Record<string, string>
 }
 
+// ─── GET /api/admin/mail ───
+
+export type MailProvider = 'gmail' | 'qq' | '163' | 'custom'
+
+export interface MailAccountsSummary {
+  total: number
+  connected: number
+  error: number
+  providers: MailProvider[]
+}
+
+export interface MailInboxSummary {
+  unreadTotal: number
+  unreadImportant: number
+  todayReceived: number
+}
+
+export interface MailShieldSummary {
+  activeRules: number
+  blockedToday: number
+  blocked7d: number
+  unsubscribedTotal: number
+  noisySendersCount: number
+}
+
+export interface MailHighlightMessage {
+  id: string
+  provider: MailProvider
+  senderName: string
+  subject: string
+  receivedAt: string | null
+  isUnread: boolean
+}
+
+export interface MailSummaryData {
+  generatedAt: string | null
+  accounts: MailAccountsSummary
+  inbox: MailInboxSummary
+  shield: MailShieldSummary
+  latestHighlights: MailHighlightMessage[]
+}
+
+export interface AdminMailResponse {
+  configured: boolean
+  mailAppUrl?: string | null
+  summary?: MailSummaryData | null
+  error?: string
+}
+
 // ─── GET /api/admin/agent-status & POST /api/admin/ingest/sync ───
 
 export type HealthState = 'healthy' | 'degraded' | 'unknown'
