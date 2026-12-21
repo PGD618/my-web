@@ -27,7 +27,7 @@ const JSON_HEADERS = {
 
 const SSE_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
-  'Cache-Control': 'no-cache, no-transform',
+  'Cache-Control': 'no-cache, no-store, no-transform',
   Connection: 'keep-alive',
   'X-Accel-Buffering': 'no',
 } as const
@@ -189,6 +189,10 @@ export async function POST(req: NextRequest) {
           try {
             agentResponse = await fetchAgent('/chat', {
               method: 'POST',
+              headers: {
+                Accept: 'text/event-stream',
+                'Accept-Encoding': 'identity',
+              },
               body: JSON.stringify({
                 message: trimmedContent,
                 role,

@@ -60,4 +60,27 @@ describe('fetchAgent', () => {
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.signal).toBe(ac.signal)
   })
+
+  it('传自定义 headers 时透传 SSE 请求头，同时保留 Content-Type 与 X-Service-Token 不被覆盖', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('ok'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await fetchAgent('/chat', {
+      method: 'POST',
+      body: '{}',
+      headers: {
+        Accept: 'text/event-stream',
+        'Accept-Encoding': 'identity',
+        'X-Service-Token': 'spoofed',
+      },
+    })
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect(init.headers).toEqual({
+      Accept: 'text/event-stream',
+      'Accept-Encoding': 'identity',
+      'Content-Type': 'application/json',
+      'X-Service-Token': 'token-value',
+    })
+  })
 })

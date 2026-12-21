@@ -26,6 +26,7 @@ export async function fetchAgent(
     method?: string
     body?: string
     search?: string
+    headers?: Record<string, string>
     timeoutMs?: number
     signal?: AbortSignal
   } = {}
@@ -46,6 +47,7 @@ export async function fetchAgent(
   return fetch(target, {
     method: init.method ?? 'GET',
     headers: {
+      ...init.headers,
       'Content-Type': 'application/json',
       'X-Service-Token': serviceToken,
     },

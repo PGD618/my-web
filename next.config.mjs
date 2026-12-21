@@ -43,6 +43,12 @@ const publicApiHeaders = [
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
 ]
 
+// /api/chat 是流式 SSE 端点，Cache-Control 由 route.ts 独占输出（含 no-transform 防代理/压缩缓冲）
+const chatApiHeaders = [
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+]
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -66,7 +72,7 @@ const nextConfig = {
       },
       {
         source: '/api/chat',
-        headers: privateAreaHeaders,
+        headers: chatApiHeaders,
       },
       {
         source: '/api/projects/:path*',

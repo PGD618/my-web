@@ -127,12 +127,21 @@ describe('POST /api/chat', () => {
 
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/event-stream')
+    expect(res.headers.get('cache-control')).toBe('no-cache, no-store, no-transform')
+    expect(res.headers.get('x-accel-buffering')).toBe('no')
     const text = await res.text()
     expect(text).toContain('{"status":"retrieving"}')
     expect(text).toContain('{"content":"你好"}')
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    const sentBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))
+    const sentInit = fetchMock.mock.calls[0][1] as RequestInit
+    expect(sentInit.headers).toMatchObject({
+      Accept: 'text/event-stream',
+      'Accept-Encoding': 'identity',
+      'Content-Type': 'application/json',
+      'X-Service-Token': 'service-token-test',
+    })
+    const sentBody = JSON.parse(String(sentInit.body))
     expect(sentBody).toEqual({
       message: '你好青砚',
       role: 'owner',

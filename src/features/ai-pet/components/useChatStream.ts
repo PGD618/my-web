@@ -5,6 +5,12 @@ import { getProjectById } from '@/data/projects'
 import { sanitizeNavigationItems } from '@/data/siteRoutes'
 import { PERSONA } from './persona'
 import { createSSEParser, parseSSEEvents } from './parseSSE'
+import {
+  DRAIN_FALLBACK_TIMEOUT_MS,
+  computeDrainStep,
+  createTypewriterDrainState,
+  resetTypewriterDrainState,
+} from './typewriterDrain'
 import type {
   ChatMessage as Message,
   SiteNavigationItem,
@@ -17,7 +23,6 @@ export type StreamStage = 'idle' | 'retrieving' | 'thinking' | 'streaming'
 const STORAGE_KEY = 'qingyan:chat:v1'
 const SESSION_ID_STORAGE_KEY = 'qingyan:session-id:v1'
 const MAX_PERSISTED_MESSAGES = 40
-const DRAIN_FALLBACK_TIMEOUT_MS = 220
 
 const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
 const SESSION_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/
@@ -211,6 +216,7 @@ export function useChatStream() {
   const rafRef = useRef<number | null>(null)
   const fallbackTimerRef = useRef<number | null>(null)
   const pendingCharsRef = useRef<string[]>([])
+  const drainStateRef = useRef(createTypewriterDrainState())
   const displayedTextRef = useRef('')
   const streamEndedRef = useRef(true)
   const drainResolveRef = useRef<(() => void) | null>(null)
@@ -253,6 +259,7 @@ export function useChatStream() {
 
   const stopDrainLoop = useCallback(() => {
     clearDrainTimers()
+    resetTypewriterDrainState(drainStateRef.current)
     if (drainResolveRef.current) {
       const resolve = drainResolveRef.current
       drainResolveRef.current = null
@@ -355,6 +362,7 @@ export function useChatStream() {
   }, [])
 
   const flushPendingChars = useCallback(() => {
+    resetTypewriterDrainState(drainStateRef.current)
     if (pendingCharsRef.current.length === 0) return
     const slice = pendingCharsRef.current.splice(0, pendingCharsRef.current.length).join('')
     displayedTextRef.current += slice
@@ -365,6 +373,7 @@ export function useChatStream() {
   const finishDrainIfDone = useCallback(() => {
     if (pendingCharsRef.current.length === 0 && streamEndedRef.current) {
       clearDrainTimers()
+      resetTypewriterDrainState(drainStateRef.current)
       if (drainResolveRef.current) {
         const resolve = drainResolveRef.current
         drainResolveRef.current = null
@@ -384,7 +393,36 @@ export function useChatStream() {
       return
     }
 
+    if (pendingCharsRef.current.length === 0) {
+      finishDrainIfDone()
+      return
+    }
+
     if (rafRef.current !== null || fallbackTimerRef.current !== null) return
+
+    const getNow = () =>
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now()
+
+    const drainOnce = (nowMs: number) => {
+      const isHidden = typeof document !== 'undefined' && document.hidden
+      const backlog = pendingCharsRef.current.length
+      const step = computeDrainStep({
+        backlog,
+        nowMs,
+        isHidden,
+        streamEnded: streamEndedRef.current,
+        state: drainStateRef.current,
+      })
+
+      if (step > 0) {
+        const slice = pendingCharsRef.current.splice(0, step).join('')
+        displayedTextRef.current += slice
+        setStreamStage('streaming')
+        updateAssistantContent(displayedTextRef.current)
+      }
+    }
 
     const scheduleNext = () => {
       if (typeof document !== 'undefined' && document.hidden) {
@@ -394,47 +432,40 @@ export function useChatStream() {
         return
       }
 
+      if (pendingCharsRef.current.length === 0) {
+        resetTypewriterDrainState(drainStateRef.current)
+        finishDrainIfDone()
+        return
+      }
+
       rafRef.current = requestAnimationFrame(tick)
-      // 兜底定时器：若标签页被遮挡/切后台导致 rAF 未按时触发，自动刷出待渲染字符
+      // 兜底定时器：后台切入时立即全量落盘；前台偶发掉帧或窗口被遮挡时仅按 dt 平滑推进，绝不瞬间炸屏
       fallbackTimerRef.current = window.setTimeout(() => {
         fallbackTimerRef.current = null
         if (rafRef.current !== null) {
           cancelAnimationFrame(rafRef.current)
           rafRef.current = null
         }
-        flushPendingChars()
-        if (!finishDrainIfDone() && (pendingCharsRef.current.length > 0 || !streamEndedRef.current)) {
+        drainOnce(getNow())
+        if (!finishDrainIfDone() && pendingCharsRef.current.length > 0) {
           scheduleNext()
         }
       }, DRAIN_FALLBACK_TIMEOUT_MS)
     }
 
-    const tick = () => {
+    const tick = (frameTime?: number) => {
       rafRef.current = null
       if (fallbackTimerRef.current !== null) {
         window.clearTimeout(fallbackTimerRef.current)
         fallbackTimerRef.current = null
       }
 
-      const backlog = pendingCharsRef.current.length
-      if (backlog > 0) {
-        const step =
-          typeof document !== 'undefined' && document.hidden
-            ? backlog
-            : backlog <= 6
-              ? 1
-              : backlog <= 28
-                ? 2
-                : Math.ceil(backlog / 10)
+      drainOnce(typeof frameTime === 'number' && Number.isFinite(frameTime) ? frameTime : getNow())
 
-        const slice = pendingCharsRef.current.splice(0, step).join('')
-        displayedTextRef.current += slice
-        setStreamStage('streaming')
-        updateAssistantContent(displayedTextRef.current)
-      }
-
-      if (!finishDrainIfDone()) {
+      if (!finishDrainIfDone() && pendingCharsRef.current.length > 0) {
         scheduleNext()
+      } else if (pendingCharsRef.current.length === 0) {
+        resetTypewriterDrainState(drainStateRef.current)
       }
     }
 
@@ -491,6 +522,7 @@ export function useChatStream() {
       messagesRef.current = nextDisplay
       isLoadingRef.current = true
       pendingCharsRef.current = []
+      resetTypewriterDrainState(drainStateRef.current)
       displayedTextRef.current = ''
       streamEndedRef.current = false
 
@@ -585,7 +617,11 @@ export function useChatStream() {
           clearDrainTimers()
           flushPendingChars()
           finishDrainIfDone()
-        } else if (pendingCharsRef.current.length > 0 || rafRef.current !== null) {
+        } else if (
+          pendingCharsRef.current.length > 0 ||
+          rafRef.current !== null ||
+          fallbackTimerRef.current !== null
+        ) {
           await new Promise<void>(resolve => {
             drainResolveRef.current = resolve
             startDrainLoop()
