@@ -19,9 +19,12 @@ describe('GET /api/site/context', () => {
 
   it('聚合全站公开路由、关于页、履历、作品与最多 5 条截断后的公开随记，且绝不暴露私密数据', async () => {
     vi.stubEnv('PUBLIC_MEMOS_URL', 'https://memos.public.example')
+    vi.stubEnv('PRIVATE_MEMOS_URL', 'https://memos.pgdream.cn')
     vi.stubEnv('PRIVATE_MEMOS_TOKEN', 'super-secret-memos-token')
     vi.stubEnv('PRIVATE_BEECOUNT_URL', 'https://beecount.private.example')
     vi.stubEnv('PRIVATE_BEECOUNT_TOKEN', 'super-secret-beecount-token')
+    vi.stubEnv('PRIVATE_MAIL_URL', 'https://mail.pgdream.cn')
+    vi.stubEnv('PRIVATE_MAIL_SUMMARY_TOKEN', 'super-secret-mail-token')
 
     const longText = '这是一条很长的公开工程随记内容，'.repeat(25)
     const memosPayload = {
@@ -134,13 +137,37 @@ describe('GET /api/site/context', () => {
     expect(body.recentPublicNotes[0].publishedAt).toBe('2026-12-20T08:00:00Z')
     expect(body.recentPublicNotes[0].tags).toEqual(['工程'])
 
-    // 序列化整体检查：绝不包含 /admin、私密随记、私人 BeeCount/Memos 实例地址或任何 secret
+    // 开源二创项目的 basedOn 与 links 仅允许白名单公开域名（https://github.com / https://www.pgdream.cn）
+    const allowedDerivativeHosts = new Set(['github.com', 'www.pgdream.cn'])
+    const derivativeProjects = body.projects.filter(p => p.basedOn && p.basedOn.length > 0)
+    expect(derivativeProjects.length).toBeGreaterThanOrEqual(2)
+    for (const project of derivativeProjects) {
+      for (const upstream of project.basedOn ?? []) {
+        const parsed = new URL(upstream.url)
+        expect(parsed.protocol).toBe('https:')
+        expect(parsed.hostname).toBe('github.com')
+      }
+      for (const link of project.links) {
+        const parsed = new URL(link.url)
+        expect(parsed.protocol).toBe('https:')
+        expect(allowedDerivativeHosts.has(parsed.hostname)).toBe(true)
+      }
+    }
+
+    // 序列化整体通用隐私断言：绝不包含非 www 的 pgdream.cn 子域、/admin、PRIVATE_、token、secret 或私密内容
     const serialized = JSON.stringify(body)
+    const serializedLower = serialized.toLowerCase()
+    const pgdreamSubdomains =
+      serialized.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pgdream\.cn/gi) ?? []
+    expect(pgdreamSubdomains.length).toBeGreaterThan(0)
+    expect(pgdreamSubdomains.every(host => host.toLowerCase() === 'www.pgdream.cn')).toBe(true)
+
     expect(serialized).not.toContain('/admin')
+    expect(serialized).not.toContain('PRIVATE_')
+    expect(serializedLower).not.toContain('token')
+    expect(serializedLower).not.toContain('secret')
     expect(serialized).not.toContain('绝对不能泄露的私密日记')
-    expect(serialized).not.toContain('super-secret')
     expect(serialized).not.toContain('beecount.private.example')
-    expect(serialized).not.toContain('beecount.pgdream.cn')
     expect(serialized).not.toContain('37.801234')
   })
 
