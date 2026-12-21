@@ -47,6 +47,30 @@ export function ProjectBadge({ project }: { project: Project }) {
   )
 }
 
+export function ProjectDerivativeBadge({
+  basedOn,
+  archived = false,
+}: {
+  basedOn?: Project['basedOn']
+  archived?: boolean
+}) {
+  if (!basedOn || basedOn.length === 0) return null
+
+  return (
+    <span
+      title={`基于开源项目 ${basedOn.map(item => item.name).join('、')} 二次开发`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-wider ${
+        archived
+          ? 'border-white/[0.08] bg-white/[0.02] text-zinc-500'
+          : 'border-amber-400/25 bg-amber-500/[0.08] text-amber-300/95'
+      }`}
+    >
+      <FiGitBranch className="h-2.5 w-2.5" />
+      开源二创
+    </span>
+  )
+}
+
 export function ProjectStatusDot({
   status,
   maintenance,

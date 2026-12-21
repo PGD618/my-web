@@ -11,10 +11,13 @@ import {
   FiArchive,
   FiDownload,
   FiPackage,
+  FiGitBranch,
+  FiGithub,
+  FiLock,
 } from 'react-icons/fi'
 import type { Project, ProjectReleaseInfo } from '@/data/projects'
 import { slideInXItem, staggerContainer } from '@/shared/motion/motion'
-import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
+import { ProjectBadge, ProjectDerivativeBadge, ProjectStatusDot } from './ProjectBadge'
 import { ProjectShowcaseCarousel } from './ProjectShowcaseCarousel'
 import { TagList } from './TagList'
 
@@ -93,12 +96,45 @@ export function ProjectDetailSheet({
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <ProjectBadge project={project} />
+                  <ProjectDerivativeBadge basedOn={project.basedOn} archived={isArchived} />
                   <ProjectStatusDot status={project.status} maintenance={project.maintenance} />
                   <span className="text-[11px] font-mono tabular-nums text-zinc-600 uppercase tracking-widest">
                     {project.year}
                   </span>
                 </div>
               </motion.div>
+
+              {/* 开源二创声明与上游致谢 */}
+              {project.basedOn && project.basedOn.length > 0 && (
+                <motion.div
+                  variants={sheetSection}
+                  className="rounded-2xl border border-amber-400/20 bg-amber-500/[0.04] p-4 sm:p-5 space-y-3"
+                >
+                  <div className="flex items-center gap-2 text-[11px] font-mono tracking-wider text-amber-300/95">
+                    <FiGitBranch className="h-3.5 w-3.5 shrink-0" />
+                    <span>开源二创声明 · 致谢上游原作者</span>
+                  </div>
+                  <p className="text-xs font-light leading-[1.8] text-zinc-300">
+                    {project.attributionNote ??
+                      '本项目基于以下开源项目进行个人定制与二次开发，核心设计与版权归属上游原作者。'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {project.basedOn.map(upstream => (
+                      <a
+                        key={upstream.url}
+                        href={upstream.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-zinc-950/60 px-3 py-1.5 font-mono text-[11px] text-zinc-200 transition-colors hover:border-amber-400/35 hover:text-white"
+                      >
+                        <FiGithub className="h-3.5 w-3.5 text-zinc-400" />
+                        <span>{upstream.label ?? `上游原作 · ${upstream.name}`}</span>
+                        <FiArrowUpRight className="h-3 w-3 text-zinc-500" />
+                      </a>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
 
               {/* 不再维护提示 */}
               {isArchived && (
@@ -302,19 +338,30 @@ export function ProjectDetailSheet({
                     <FiMessageCircle className="w-3.5 h-3.5" />
                     {project.action === 'open-ai-pet' ? '立即体验青砚' : '让青砚聊聊这个项目'}
                   </Link>
-                  {project.links.map(link => (
-                    <a
-                      key={link.label}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[12px] font-mono text-zinc-400 hover:text-white transition-colors uppercase tracking-wider"
-                    >
-                      {link.icon && <link.icon className="w-3.5 h-3.5" />}
-                      {link.label}
-                      <FiArrowUpRight className="w-3 h-3" />
-                    </a>
-                  ))}
+                  {project.links.map(link => {
+                    const preserveCase = /[^\x00-\x7f]|\//.test(link.label)
+                    return (
+                      <a
+                        key={link.label}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-1.5 text-[12px] font-mono text-zinc-400 hover:text-white transition-colors tracking-wider ${
+                          preserveCase ? 'normal-case' : 'uppercase'
+                        }`}
+                      >
+                        {link.icon && <link.icon className="w-3.5 h-3.5" />}
+                        {link.label}
+                        <FiArrowUpRight className="w-3 h-3" />
+                      </a>
+                    )
+                  })}
+                  {project.deploymentNote && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[11px] font-mono text-zinc-400 tracking-wider">
+                      <FiLock className="h-3 w-3 text-zinc-500" />
+                      {project.deploymentNote}
+                    </span>
+                  )}
                 </div>
               </motion.div>
             </motion.div>

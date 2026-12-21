@@ -105,6 +105,26 @@ describe('GET /api/site/context', () => {
     expect(nanmu?.anchorPath).toBe('/projects#golden-nanmu-music')
     expect(nanmu?.latestRelease?.tagName).toBe('v0.3.2')
 
+    const memosProject = body.projects.find(p => p.id === 'memos-custom')
+    expect(memosProject?.anchorPath).toBe('/projects#memos-custom')
+    expect(memosProject?.basedOn?.map(u => u.name)).toEqual(['usememos/memos'])
+
+    const beecountProject = body.projects.find(p => p.id === 'beecount-custom')
+    expect(beecountProject?.anchorPath).toBe('/projects#beecount-custom')
+    expect(beecountProject?.basedOn?.map(u => u.name)).toEqual([
+      'TNT-Likely/BeeCount',
+      'TNT-Likely/BeeCount-Cloud',
+    ])
+    expect(
+      beecountProject?.links.every(l => l.url.startsWith('https://github.com/TNT-Likely/'))
+    ).toBe(true)
+
+    const myMailProject = body.projects.find(p => p.id === 'my-mail')
+    expect(myMailProject?.anchorPath).toBe('/projects#my-mail')
+    expect(myMailProject?.basedOn).toBeUndefined()
+    expect(myMailProject?.deploymentNote).toBe('自研私有部署')
+    expect(myMailProject?.links).toEqual([])
+
     // 仅放行 PUBLIC，最多 5 条，且单条摘要已截断，不透经纬度
     expect(body.recentPublicNotes).toHaveLength(5)
     expect(body.recentPublicNotes[0].id).toBe('memos/pub-1')
@@ -114,12 +134,13 @@ describe('GET /api/site/context', () => {
     expect(body.recentPublicNotes[0].publishedAt).toBe('2026-12-20T08:00:00Z')
     expect(body.recentPublicNotes[0].tags).toEqual(['工程'])
 
-    // 序列化整体检查：绝不包含 /admin、私密随记、BeeCount 或任何 secret
+    // 序列化整体检查：绝不包含 /admin、私密随记、私人 BeeCount/Memos 实例地址或任何 secret
     const serialized = JSON.stringify(body)
     expect(serialized).not.toContain('/admin')
     expect(serialized).not.toContain('绝对不能泄露的私密日记')
     expect(serialized).not.toContain('super-secret')
-    expect(serialized).not.toContain('beecount')
+    expect(serialized).not.toContain('beecount.private.example')
+    expect(serialized).not.toContain('beecount.pgdream.cn')
     expect(serialized).not.toContain('37.801234')
   })
 

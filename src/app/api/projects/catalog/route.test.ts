@@ -40,6 +40,8 @@ describe('GET /api/projects/catalog', () => {
         maintenance: string
         path: string
         url: string
+        basedOn?: Array<{ name: string; url: string; label?: string }>
+        deploymentNote?: string
         links: Array<{ label: string; url: string }>
         release: { tagName: string } | null
       }>
@@ -56,6 +58,32 @@ describe('GET /api/projects/catalog', () => {
     expect(nanmu?.links.every(l => typeof l.label === 'string' && typeof l.url === 'string')).toBe(
       true
     )
+
+    // 校验新增的 3 个活跃项目（区分开源二创与原创自研，不暴露私有实例或私有仓链接）
+    const memos = body.projects.find(p => p.id === 'memos-custom')
+    expect(memos?.maintenance).toBe('active')
+    expect(memos?.basedOn?.map(u => u.url)).toEqual(['https://github.com/usememos/memos'])
+    expect(memos?.links.map(l => l.url)).toEqual([
+      'https://www.pgdream.cn/notes',
+      'https://github.com/usememos/memos',
+    ])
+
+    const beecount = body.projects.find(p => p.id === 'beecount-custom')
+    expect(beecount?.maintenance).toBe('active')
+    expect(beecount?.basedOn?.map(u => u.url)).toEqual([
+      'https://github.com/TNT-Likely/BeeCount',
+      'https://github.com/TNT-Likely/BeeCount-Cloud',
+    ])
+    expect(beecount?.links.map(l => l.url)).toEqual([
+      'https://github.com/TNT-Likely/BeeCount',
+      'https://github.com/TNT-Likely/BeeCount-Cloud',
+    ])
+
+    const myMail = body.projects.find(p => p.id === 'my-mail')
+    expect(myMail?.maintenance).toBe('active')
+    expect(myMail?.basedOn).toBeUndefined()
+    expect(myMail?.deploymentNote).toBe('自研私有部署')
+    expect(myMail?.links).toEqual([])
 
     const archived = body.projects.find(p => p.id === 'pp-diary')
     expect(archived?.maintenance).toBe('archived')

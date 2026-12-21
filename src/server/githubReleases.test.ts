@@ -133,6 +133,18 @@ describe('projects catalog maintenance state', () => {
     expect(zenith?.githubRepo).toBeUndefined()
 
     expect(getProjectById('spirit-ai-workflow')?.maintenance).toBe('active')
+    expect(getProjectById('my-mail')?.maintenance).toBe('active')
+    expect(getProjectById('my-mail')?.githubRepo).toBeUndefined()
+    expect(getProjectById('my-mail')?.basedOn).toBeUndefined()
+    expect(getProjectById('memos-custom')?.maintenance).toBe('active')
+    expect(getProjectById('memos-custom')?.githubRepo).toBeUndefined()
+    expect(getProjectById('memos-custom')?.basedOn?.map(u => u.name)).toEqual(['usememos/memos'])
+    expect(getProjectById('beecount-custom')?.maintenance).toBe('active')
+    expect(getProjectById('beecount-custom')?.githubRepo).toBeUndefined()
+    expect(getProjectById('beecount-custom')?.basedOn?.map(u => u.name)).toEqual([
+      'TNT-Likely/BeeCount',
+      'TNT-Likely/BeeCount-Cloud',
+    ])
     expect(getProjectById('pp-diary')?.maintenance).toBe('archived')
     expect(getProjectById('aitourjin')?.maintenance).toBe('archived')
     expect(getProjectById('sxu-cnta')?.maintenance).toBe('archived')

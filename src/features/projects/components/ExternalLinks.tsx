@@ -28,6 +28,7 @@ export function ExternalLinks({
     <div className={rowClassName}>
       {links.map(link => {
         const newTab = !newTabOnlyForHttp || link.url.startsWith('http')
+        const preserveCase = /[^\x00-\x7f]|\//.test(link.label)
         return (
           <a
             key={link.label}
@@ -35,7 +36,7 @@ export function ExternalLinks({
             target={newTab ? '_blank' : undefined}
             rel={newTab ? 'noopener noreferrer' : undefined}
             onClick={stopPropagation ? stop : undefined}
-            className={linkClassName}
+            className={preserveCase ? `${linkClassName} normal-case` : linkClassName}
           >
             {link.icon && <link.icon className="w-3.5 h-3.5" />}
             {link.label}

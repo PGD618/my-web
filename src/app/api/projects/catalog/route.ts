@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server'
-import { projects, type ProjectReleaseInfo } from '@/data/projects'
+import {
+  projects,
+  type ProjectReleaseInfo,
+  type ProjectUpstreamSource,
+} from '@/data/projects'
 import { site } from '@/data/site'
 import { getActiveProjectReleases } from '@/server/githubReleases'
 
@@ -15,6 +19,9 @@ export interface ProjectCatalogEntry {
   status: (typeof projects)[number]['status']
   maintenance: (typeof projects)[number]['maintenance']
   archivedNote?: string
+  basedOn?: ProjectUpstreamSource[]
+  attributionNote?: string
+  deploymentNote?: string
   tags: string[]
   year: string
   featured: boolean
@@ -57,6 +64,11 @@ export async function GET() {
       status: project.status,
       maintenance: project.maintenance,
       ...(project.archivedNote ? { archivedNote: project.archivedNote } : {}),
+      ...(project.basedOn?.length
+        ? { basedOn: project.basedOn.map(({ name, url, label }) => ({ name, url, ...(label ? { label } : {}) })) }
+        : {}),
+      ...(project.attributionNote ? { attributionNote: project.attributionNote } : {}),
+      ...(project.deploymentNote ? { deploymentNote: project.deploymentNote } : {}),
       tags: project.tags,
       year: project.year,
       featured: Boolean(project.featured),

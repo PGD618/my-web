@@ -27,6 +27,14 @@ describe('PUBLIC_SITE_ROUTES & sanitizePublicInternalHref', () => {
     expect(sanitizePublicInternalHref('/projects?id=zenith-hub#zenith-hub')).toBe(
       '/projects?id=zenith-hub#zenith-hub'
     )
+    expect(sanitizePublicInternalHref('/projects#memos-custom')).toBe('/projects#memos-custom')
+    expect(sanitizePublicInternalHref('/projects?id=memos-custom')).toBe('/projects?id=memos-custom')
+    expect(sanitizePublicInternalHref('/projects#beecount-custom')).toBe('/projects#beecount-custom')
+    expect(sanitizePublicInternalHref('/projects?id=beecount-custom')).toBe(
+      '/projects?id=beecount-custom'
+    )
+    expect(sanitizePublicInternalHref('/projects#my-mail')).toBe('/projects#my-mail')
+    expect(sanitizePublicInternalHref('/projects?id=my-mail')).toBe('/projects?id=my-mail')
     expect(sanitizePublicInternalHref('/notes')).toBe('/notes')
     expect(sanitizePublicInternalHref('/experience')).toBe('/experience')
     expect(sanitizePublicInternalHref('/about')).toBe('/about')
@@ -98,6 +106,20 @@ describe('sanitizeNavigationItems', () => {
       { path: '/notes', label: '查看片羽随记', reason: '浏览最新公开随记' },
       { path: '/projects#golden-nanmu-music', label: '查看 金丝楠音乐' },
       { path: '/experience', label: '履历时间线' },
+    ])
+  })
+
+  it('支持新增活跃项目的 #slug 锚点默认标题解析', () => {
+    const items = sanitizeNavigationItems([
+      { path: '/projects#memos-custom', label: '' },
+      { path: '/projects#beecount-custom', label: '' },
+      { path: '/projects#my-mail', label: '' },
+    ])
+
+    expect(items).toEqual([
+      { path: '/projects#memos-custom', label: '查看 Memos（二创定制版）' },
+      { path: '/projects#beecount-custom', label: '查看 BeeCount（蜜蜂记账 · 二创定制版）' },
+      { path: '/projects#my-mail', label: '查看 My Mail' },
     ])
   })
 

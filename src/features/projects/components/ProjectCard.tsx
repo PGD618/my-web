@@ -1,10 +1,10 @@
 import type { KeyboardEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { FiMessageCircle, FiTag, FiImage } from 'react-icons/fi'
+import { FiArrowUpRight, FiGitBranch, FiImage, FiLock, FiMessageCircle, FiTag } from 'react-icons/fi'
 import type { Project, ProjectReleaseInfo } from '@/data/projects'
 import { SpotlightCard } from '@/shared/ui/SpotlightCard'
-import { ProjectBadge, ProjectStatusDot } from './ProjectBadge'
+import { ProjectBadge, ProjectDerivativeBadge, ProjectStatusDot } from './ProjectBadge'
 import { TagList } from './TagList'
 import { ExternalLinks } from './ExternalLinks'
 
@@ -77,6 +77,7 @@ export function ProjectCard({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <ProjectBadge project={project} />
+                <ProjectDerivativeBadge basedOn={project.basedOn} archived={isArchived} />
                 <ProjectStatusDot status={project.status} maintenance={project.maintenance} />
                 {effectiveRelease && !isArchived && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-500/[0.08] px-2.5 py-0.5 font-mono text-[10px] tracking-wider text-amber-300/90">
@@ -100,6 +101,31 @@ export function ProjectCard({
             <p className={`${v.description} ${isArchived ? 'text-zinc-500' : ''}`}>
               {project.description}
             </p>
+
+            {/* 开源二创上游致谢：让访客一眼分清原创与二创，并直达上游原作者仓库 */}
+            {project.basedOn && project.basedOn.length > 0 && (
+              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-400">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] tracking-wider text-zinc-500">
+                    <FiGitBranch className="h-2.5 w-2.5 text-amber-300/80" />
+                    致谢上游：
+                  </span>
+                  {project.basedOn.map(upstream => (
+                    <a
+                      key={upstream.url}
+                      href={upstream.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={e => e.stopPropagation()}
+                      className="inline-flex items-center gap-0.5 font-mono text-[11px] text-zinc-300 underline decoration-white/15 underline-offset-4 transition-colors hover:text-white hover:decoration-white/40"
+                    >
+                      {upstream.name}
+                      <FiArrowUpRight className="h-2.5 w-2.5 text-zinc-500" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* 动态跟踪最新版本进度（随 GitHub Release 自动刷新，不写死在正文里） */}
             {variant === 'featured' && effectiveRelease && !isArchived && effectiveRelease.summary && (
@@ -137,14 +163,23 @@ export function ProjectCard({
           <TagList tags={project.tags} />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.05] pt-4">
-            <ExternalLinks
-              links={project.links}
-              rowClassName={v.linksRow}
-              linkClassName={v.link}
-              arrow="on-hover"
-              stopPropagation
-              newTabOnlyForHttp={variant === 'grid'}
-            />
+            {project.links.length > 0 ? (
+              <ExternalLinks
+                links={project.links}
+                rowClassName={v.linksRow}
+                linkClassName={v.link}
+                arrow="on-hover"
+                stopPropagation
+                newTabOnlyForHttp={variant === 'grid'}
+              />
+            ) : project.deploymentNote ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 tracking-wider">
+                <FiLock className="h-3 w-3 text-zinc-600" />
+                {project.deploymentNote}
+              </span>
+            ) : (
+              <span />
+            )}
 
             {project.action === 'open-ai-pet' ? (
               <Link

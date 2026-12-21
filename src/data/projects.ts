@@ -11,6 +11,15 @@ export interface ProjectLink {
   icon?: IconType
 }
 
+export interface ProjectUpstreamSource {
+  /** 上游仓库标识（如 usememos/memos） */
+  name: string
+  /** 上游原作者公开仓库 URL */
+  url: string
+  /** 可选展示文案（如 上游原作 · usememos/memos） */
+  label?: string
+}
+
 export interface ProjectMediaItem {
   type: 'image' | 'video'
   src: string
@@ -50,6 +59,12 @@ export interface Project {
   maintenance: ProjectMaintenance
   /** 归档 / 不再维护时的克制说明 */
   archivedNote?: string
+  /** 开源二次开发声明与上游原作者致谢（存在时表明该项目为开源二创，而非从零原创） */
+  basedOn?: ProjectUpstreamSource[]
+  /** 开源二创补充致谢说明（详情抽屉展示） */
+  attributionNote?: string
+  /** 私有部署/非开源自用模块的克制标注（如：自研私有部署） */
+  deploymentNote?: string
   tags: string[]
   accent: string
   gradient: string
@@ -226,6 +241,135 @@ export const projects: Project[] = [
       ],
       learnings:
         '第一次以 SE 角色驻场交付，体会到工程落地不只是把 workflow 跑通，更要兼顾不同客户场景的差异化需求和可运营性。搭建埋点监控体系的过程中，也对机器人作业全链路的故障归因有了更系统的理解。',
+    },
+  },
+  {
+    id: 'my-mail',
+    title: 'My Mail',
+    subtitle: '原创自研 · 多邮箱聚合与源头反垃圾中心',
+    description:
+      '独立自研的个人多邮箱聚合与源头反垃圾中心，采用 BeeCount 式 API-First 分离架构（FastAPI + Next.js PWA）。统一接管 Gmail / QQ / 163 收发信（补齐 163 RFC 2971 IMAP ID 兼容），以 AES-256-GCM 守护凭证库，并通过 Sender Radar、RFC 8058 一键退订与 Shield Rules 从源头收敛垃圾邮件。',
+    category: 'module',
+    status: 'live',
+    maintenance: 'active',
+    deploymentNote: '自研私有部署',
+    tags: ['FastAPI', 'Next.js PWA', 'IMAP/SMTP', 'AES-256-GCM', 'RFC 8058', 'Docker'],
+    accent: 'text-indigo-400',
+    gradient: 'from-indigo-500/40 via-blue-500/25 to-transparent',
+    links: [],
+    year: '2026——至今',
+    askPrompt: '介绍一下 My Mail 的 API-First 架构、多邮箱聚合与源头反垃圾设计',
+    detail: {
+      background:
+        '个人长期同时使用 Gmail、QQ 与 163 多个邮箱，日常既要跨客户端切换收发，又深受营销订阅与重复垃圾邮件困扰。因此独立设计了一套自托管多邮箱控制面，把「统一收发」与「源头治理」收敛到一个轻量 PWA 中。',
+      role: '独立架构设计与全栈开发（原创自研），涵盖 FastAPI 邮件协议适配层、凭证加密库、反垃圾规则引擎与 Next.js PWA 前端交互。',
+      highlights: [
+        'BeeCount 式 API-First 分离架构：后端以 FastAPI 承载多邮箱协议同步与统一接口，前端以 Next.js PWA 提供桌面与移动端一致体验',
+        'Gmail / QQ / 163 统一收发：打通多厂商 IMAP/SMTP 协议，并专门补齐网易 163 所需的 RFC 2971 IMAP ID 握手扩展，解决国内邮箱协议兼容性痛点',
+        'AES-256-GCM 凭证库：邮箱授权码与敏感凭证经认证加密落盘，密钥与业务存储严格隔离，守住个人通信安全边界',
+        '源头反垃圾闭环：Sender Radar 发件来源透视定位高频发信域名；支持 RFC 8058 一键退订；Shield Rules 支持按同源规则批量清理且可随时撤销',
+      ],
+      learnings:
+        '邮件协议看似古老，实则充满各厂商方言差异（如 163 IMAP ID、MIME 编码与退订头规范）。把协议细节收敛到清晰的 API-First 边界内，才能让前端治理体验真正做到克制顺手。',
+    },
+  },
+  {
+    id: 'memos-custom',
+    title: 'Memos（二创定制版）',
+    subtitle: '开源二创 · 基于 usememos/memos 深度定制',
+    description:
+      '基于开源轻量笔记项目 usememos/memos 进行的个人二次开发定制版。在延续上游极简卡片写作体验的基础上，打通主站 /notes「片羽随记」公开聚合、完成 COS/S3 对象存储与部署加固，并修复移动端 Service Worker 附件 Cookie 兼容问题。',
+    category: 'module',
+    status: 'live',
+    maintenance: 'active',
+    basedOn: [
+      {
+        name: 'usememos/memos',
+        url: 'https://github.com/usememos/memos',
+        label: '上游原作 · usememos/memos',
+      },
+    ],
+    attributionNote:
+      '本项目为开源二次开发定制版，核心产品形态与基础引擎源自上游开源项目 usememos/memos，个人仅围绕主站公开联动、对象存储适配与自托管稳定性进行定制改造，向原作者及社区致谢。',
+    tags: ['Go', 'React', 'TypeScript', 'COS / S3', 'Service Worker', 'Docker'],
+    accent: 'text-teal-400',
+    gradient: 'from-teal-500/40 via-emerald-500/25 to-transparent',
+    links: [
+      { label: '片羽随记', url: 'https://www.pgdream.cn/notes', icon: FiGlobe },
+      {
+        label: '上游原作 · usememos/memos',
+        url: 'https://github.com/usememos/memos',
+        icon: FiGithub,
+      },
+    ],
+    year: '2026——至今',
+    askPrompt: '介绍一下你在开源项目 usememos/memos 基础上做了哪些二次开发与工程修复？',
+    detail: {
+      background:
+        '上游开源项目 usememos/memos 非常契合日常碎片记录与工程随想，但在接入个人主站与云端自托管时，需要兼顾公开/私密边界隔离、对象存储直连与移动端附件鉴权，因此基于上游源码维护了一套个人二创定制版。',
+      role: '基于 usememos/memos 的二次开发维护与自托管运维，负责主站集成、对象存储适配、安全边界加固与缺陷修复。',
+      highlights: [
+        '打通主站 /notes「片羽随记」：主站服务端以匿名只读方式拉取 PUBLIC 随记并严格过滤私密条目，支持安全 Markdown、图片画廊与东八区时间格式化，私有实例后台不对外暴露',
+        'COS / S3 对象存储与部署加固：适配云端对象存储并收紧容器与反代访问边界，兼顾附件加载速度与长期稳定维护',
+        'Service Worker 附件 Cookie 兼容修复：定位并修复 PWA / Service Worker 拦截附件请求时 Cookie 兼容异常，确保图片与附件稳定加载',
+        '尊重上游主干：保持定制补丁边界清晰、低侵入，便于持续跟进 usememos/memos 上游版本演进',
+      ],
+      learnings:
+        '优秀的开源二创不是推倒重来，而是尊重上游架构与原作者设计意图，以克制的定制补丁解决真实自用场景里的最后一公里问题。',
+    },
+  },
+  {
+    id: 'beecount-custom',
+    title: 'BeeCount（蜜蜂记账 · 二创定制版）',
+    subtitle: '开源二创 · 基于 TNT-Likely/BeeCount & BeeCount-Cloud',
+    description:
+      '基于开源记账项目 TNT-Likely/BeeCount 与 TNT-Likely/BeeCount-Cloud 进行的个人二次开发定制版。在延续上游开源架构的基础上，扩展 L3+ 无限层级分类、295 枚分类图标、原生资产配置与云同步，并补齐 PAT 只读作用域与固定签名 CI 发版流水线。',
+    category: 'product',
+    status: 'live',
+    maintenance: 'active',
+    basedOn: [
+      {
+        name: 'TNT-Likely/BeeCount',
+        url: 'https://github.com/TNT-Likely/BeeCount',
+        label: '上游原作 · TNT-Likely/BeeCount',
+      },
+      {
+        name: 'TNT-Likely/BeeCount-Cloud',
+        url: 'https://github.com/TNT-Likely/BeeCount-Cloud',
+        label: '上游原作 · TNT-Likely/BeeCount-Cloud',
+      },
+    ],
+    attributionNote:
+      '本项目为开源二次开发定制版，客户端与云端同步基础架构源自开源项目 TNT-Likely/BeeCount 与 TNT-Likely/BeeCount-Cloud，个人分支仅用于自用功能增强与工程发版实践，向原作者致谢。',
+    tags: ['Flutter', 'FastAPI', 'Cloud Sync', 'PAT Scope', 'CI/CD', 'Docker'],
+    accent: 'text-amber-400',
+    gradient: 'from-amber-500/35 via-orange-500/20 to-transparent',
+    links: [
+      {
+        label: '上游原作 · BeeCount',
+        url: 'https://github.com/TNT-Likely/BeeCount',
+        icon: FiGithub,
+      },
+      {
+        label: '上游原作 · BeeCount-Cloud',
+        url: 'https://github.com/TNT-Likely/BeeCount-Cloud',
+        icon: FiGithub,
+      },
+    ],
+    year: '2026——至今',
+    askPrompt: '介绍一下你在 TNT-Likely/BeeCount 开源项目基础上做了哪些二次开发定制？',
+    detail: {
+      background:
+        '在寻找可自托管、数据完全自主的个人记账方案时接触到优秀的开源项目 TNT-Likely/BeeCount 及其云端配套 BeeCount-Cloud。结合自身多层级消费归类与资产配置追踪需求，基于上游双仓进行了深度二开定制（私人账本与财务实例严格隔离，此处仅介绍公开工程定制）。',
+      role: '基于 TNT-Likely/BeeCount 与 BeeCount-Cloud 的二次开发维护，负责客户端多级分类与资产配置能力扩展、云端只读权限模型及自动化发版流水线。',
+      highlights: [
+        'L3+ 无限层级分类与 295 枚图标体系：突破传统二级分类限制，支持任意深度分类树与 295 枚语义化图标，满足精细化记账需求',
+        '原生资产配置与云同步：在客户端与云端打通资产配置维度与占比追踪，支持跨设备云同步与多账本聚合视图',
+        'PAT 只读范围隔离：为个人访问令牌补充细粒度只读 Scope（如 api:read），满足只读看板最小权限对接，杜绝写操作越权',
+        '固定签名 CI 发版流水线：建设端到端 CI 自动构建与固定签名发版机制，确保客户端长期覆盖升级不掉签名、版本可追溯',
+      ],
+      learnings:
+        '围绕客户端与云端双仓做二次开发，既锻炼了跨端数据模型向后兼容能力，也深刻理解了最小权限（PAT 只读范围）与固定签名 CI 对长期自用软件的重要性。',
     },
   },
   {

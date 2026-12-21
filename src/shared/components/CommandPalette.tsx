@@ -242,7 +242,11 @@ export function CommandPalette() {
       group: 'projects',
       title: project.title,
       subtitle: project.subtitle,
-      keywords: `${project.title} ${project.subtitle} ${project.tags.join(' ')} ${project.id}`,
+      keywords: `${project.title} ${project.subtitle} ${project.tags.join(' ')} ${project.id}${
+        project.basedOn?.length
+          ? ` 开源二创 二创 ${project.basedOn.map(u => u.name).join(' ')}`
+          : ''
+      }`,
       icon: FiLayers,
       badge: project.year,
       secondaryAction: {

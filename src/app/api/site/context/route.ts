@@ -9,7 +9,11 @@ import {
   personality,
   tags,
 } from '@/data/profile'
-import { projects, type ProjectReleaseInfo } from '@/data/projects'
+import {
+  projects,
+  type ProjectReleaseInfo,
+  type ProjectUpstreamSource,
+} from '@/data/projects'
 import { site } from '@/data/site'
 import { PUBLIC_SITE_ROUTES } from '@/data/siteRoutes'
 import { getActiveProjectReleases } from '@/server/githubReleases'
@@ -73,6 +77,8 @@ export interface PublicSiteContextPayload {
     status: (typeof projects)[number]['status']
     maintenance: (typeof projects)[number]['maintenance']
     archivedNote?: string
+    basedOn?: ProjectUpstreamSource[]
+    deploymentNote?: string
     year: string
     featured: boolean
     tags: string[]
@@ -201,6 +207,16 @@ export async function GET() {
         status: project.status,
         maintenance: project.maintenance,
         ...(project.archivedNote ? { archivedNote: project.archivedNote } : {}),
+        ...(project.basedOn?.length
+          ? {
+              basedOn: project.basedOn.map(({ name, url, label }) => ({
+                name,
+                url,
+                ...(label ? { label } : {}),
+              })),
+            }
+          : {}),
+        ...(project.deploymentNote ? { deploymentNote: project.deploymentNote } : {}),
         year: project.year,
         featured: Boolean(project.featured),
         tags: [...project.tags],
