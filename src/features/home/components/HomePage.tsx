@@ -119,7 +119,7 @@ export default function HomePage({
                 <div className="space-y-7">
                   <div className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-[10px] font-mono uppercase tracking-[0.22em] text-zinc-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                    PGD618 · Full-Stack &amp; AI Systems
+                    PGD618 · Full-Stack &amp; Forward Deployed AI
                   </div>
 
                   <h1 className="font-serif text-[clamp(2.2rem,4.1vw,3.5rem)] font-semibold tracking-[0.02em] leading-[1.24]">
@@ -142,7 +142,7 @@ export default function HomePage({
                   </h1>
 
                   <p className="max-w-lg text-[15px] sm:text-base font-light leading-[1.85] tracking-wide text-zinc-400">
-                    大三全栈开发者，专注 Web 工程与 AI Agent 应用。这里是我的个人主站——安放独立模块与开源作品，也由常驻于此的执砚人「青砚」替我待客。
+                    大三工程师，专注全栈工程、AI Agent 与具身智能 FDE（前线部署）实践。这里是我安放独立模块与开源作品的个人主站，也由常驻于此的执砚人「青砚」替我待客。
                   </p>
                 </div>
 

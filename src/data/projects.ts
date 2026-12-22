@@ -216,31 +216,32 @@ export const projects: Project[] = [
   {
     id: 'spirit-ai-workflow',
     title: '万境千寻 · 实习项目',
-    subtitle: 'Workflow 开发 · 万境千寻（北京）',
+    subtitle: 'FDE · 具身智能交付与技术运营 · 万境千寻（北京）',
     description:
-      'Mozbrain / CapturEx 具身智能机器人平台，面向客户 POC 交付的机器人作业 Workflow 引擎。基于自研 Overmind 框架搭建图状态机式工作流骨架，并针对不同产线场景做业务改造与埋点监控建设。',
+      '面向具身智能机器人平台商业化产线与客户 POC 交付的 FDE 一线实践。基于自研编排平台沉淀通用机器人作业 Workflow 骨架，从 0 到 1 建设技术运营可观测看板，并覆盖边缘端全栈排障与 VLM 数据工程工具链建设。',
     category: 'internship',
     status: 'live',
     maintenance: 'active',
     internship: true,
     homeFeatured: true,
-    tags: ['Python', 'Overmind', 'ROS2', 'gRPC', 'WebSocket', 'FastAPI', 'Docker'],
+    tags: ['FDE', 'Python', 'ROS 2', 'Workflow', '可观测性 / OTel', 'VLM 数据工程', '具身智能交付'],
     accent: 'text-sky-400',
     gradient: 'from-sky-500/40 via-cyan-500/20 to-transparent',
     links: [{ label: 'Company', url: 'https://www.spirit-ai.com/', icon: FiBriefcase }],
     year: '2026.07——至今',
-    askPrompt: '详细介绍一下在万境千寻实习期间做的具身智能机器人 Workflow 项目',
+    askPrompt: '详细介绍一下在万境千寻实习期间作为 FDE 参与的具身智能交付与技术运营项目',
     detail: {
       background:
-        'Mozbrain 是面向机器人具身智能的大脑系统，CapturEx 为其配套的数据采集与作业执行后端。作为 SE 随 mentor 驻场客户 POC 交付，核心任务是把通用 workflow 引擎按不同产线场景（仓储分拣、电池检测等）做业务改造落地。',
-      role: '与 mentor 共同负责 Workflow 骨架搭建与业务场景适配，重点负责技术运营指标体系的搭建，同时参与数据采集环节建设。',
+        '面向具身智能机器人平台的商业化产线与客户 POC 一线，作为前线部署工程师（FDE）端到端衔接自研编排平台研发与物流、汽车制造、工业上下料及大型展会等真实场景，推进作业流程落地、运营可观测建设与现场全链路稳定交付。',
+      role: '前线部署工程师实习生（FDE），负责通用 Workflow 骨架沉淀与跨场景适配、技术运营指标体系与 POC 看板 0→1 上线、边缘端全栈排障与准出验证，以及 VLM 数据工程工具链自研。',
       highlights: [
-        '搭建通用 workflow 骨架并沉淀至 main 分支，已稳定应用于 2 个客户项目的产线场景，新项目搭建周期缩短约 60%',
-        '在 main 分支搭建节点级埋点监控，覆盖全部项目；并在 workflow 层搭建业务埋点，覆盖 2 个稳定项目，故障定位速度平均提升 43.7%',
-        '参与数采环节，已应用于 4 个项目，并了解 VLA 模型训练/后训练流程与真实产线部署的衔接关系',
+        '沉淀通用机器人作业 workflow 骨架与跨项目复用模块，落地物流、汽车制造、工业上下料及大型展会等多类真实场景，新项目搭建周期缩短约 60%',
+        '从 0 到 1 建设技术运营指标体系与 POC 指标看板并推动正式上线，打通节点级埋点、SQL/OTel 加工与可视化验收，故障定位速度平均提升 43.7%',
+        '负责边缘端（Jetson Thor / Linux / ROS 2 / CycloneDDS）及 HMI/推理全链路现场排障与大包准出验证，沉淀多套标准 SOP 并反向推动平台迭代',
+        '自研面向复杂 SKU 场景的 VLM 自动化形态/颜色识别与分层筛选工具链，深度参与 4+ 项目数采与 VLA 模型从训练到真机部署的完整闭环',
       ],
       learnings:
-        '第一次以 SE 角色驻场交付，体会到工程落地不只是把 workflow 跑通，更要兼顾不同客户场景的差异化需求和可运营性。搭建埋点监控体系的过程中，也对机器人作业全链路的故障归因有了更系统的理解。',
+        '作为 FDE 扎根商业化产线与客户 POC 一线，深刻体会到具身智能工程落地不只是把 workflow 跑通，更要打通边缘硬件、可观测运维与数据闭环，把现场排障沉淀为可复用的标准 SOP 并持续反向推动自研编排平台迭代。',
     },
   },
   {

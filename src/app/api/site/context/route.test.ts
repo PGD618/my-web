@@ -100,9 +100,18 @@ describe('GET /api/site/context', () => {
     expect(body.about.links.some(l => l.url === 'https://github.com/PGD618')).toBe(true)
 
     expect(body.experience.path).toBe('/experience')
+    expect(body.experience.summary).toContain('具身智能机器人 FDE（前线部署）实习')
     expect(body.experience.items).toHaveLength(experiences.length)
+    const spiritExp = body.experience.items.find(e => e.id === 'spirit-ai')
+    expect(spiritExp?.role).toBe('前线部署工程师实习生（FDE）')
+    expect(spiritExp?.orgDesc).toBe('具身智能机器人平台 · 商业化交付与技术运营')
+    expect(spiritExp?.highlights).toHaveLength(4)
 
     expect(body.projects).toHaveLength(projects.length)
+    const spiritProject = body.projects.find(p => p.id === 'spirit-ai-workflow')
+    expect(spiritProject?.path).toBe('/projects?id=spirit-ai-workflow')
+    expect(spiritProject?.anchorPath).toBe('/projects#spirit-ai-workflow')
+    expect(spiritProject?.subtitle).toBe('FDE · 具身智能交付与技术运营 · 万境千寻（北京）')
     const nanmu = body.projects.find(p => p.id === 'golden-nanmu-music')
     expect(nanmu?.path).toBe('/projects?id=golden-nanmu-music')
     expect(nanmu?.anchorPath).toBe('/projects#golden-nanmu-music')
@@ -169,6 +178,10 @@ describe('GET /api/site/context', () => {
     expect(serialized).not.toContain('绝对不能泄露的私密日记')
     expect(serialized).not.toContain('beecount.private.example')
     expect(serialized).not.toContain('37.801234')
+    // 脱敏红线：绝不泄露内部项目/框架代号
+    expect(serializedLower).not.toContain('mozbrain')
+    expect(serializedLower).not.toContain('capturex')
+    expect(serializedLower).not.toContain('overmind')
   })
 
   it('当公开 Memos 不可用或未配置时优雅降级为 recentPublicNotes 空数组', async () => {

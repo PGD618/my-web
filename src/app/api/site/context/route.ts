@@ -175,7 +175,7 @@ export async function GET() {
       })),
     },
     experience: {
-      summary: `共 ${experiences.length} 段公开履历，涵盖具身智能机器人 Workflow 实习、AI Agent 平台全栈研发实习、校园技术社区与软件工程本科背景。`,
+      summary: `共 ${experiences.length} 段公开履历，涵盖具身智能机器人 FDE（前线部署）实习、AI Agent 平台全栈研发实习、校园技术社区与软件工程本科背景。`,
       path: '/experience',
       items: experiences.map(exp => ({
         id: exp.id,

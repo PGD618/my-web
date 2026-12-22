@@ -85,6 +85,15 @@ describe('GET /api/projects/catalog', () => {
     expect(myMail?.deploymentNote).toBe('自研私有部署')
     expect(myMail?.links).toEqual([])
 
+    const spiritWorkflow = body.projects.find(p => p.id === 'spirit-ai-workflow')
+    expect(spiritWorkflow?.maintenance).toBe('active')
+    expect(spiritWorkflow?.path).toBe('/projects?id=spirit-ai-workflow')
+
+    const serializedLower = JSON.stringify(body).toLowerCase()
+    expect(serializedLower).not.toContain('mozbrain')
+    expect(serializedLower).not.toContain('capturex')
+    expect(serializedLower).not.toContain('overmind')
+
     const archived = body.projects.find(p => p.id === 'pp-diary')
     expect(archived?.maintenance).toBe('archived')
     expect(archived?.release).toBeNull()

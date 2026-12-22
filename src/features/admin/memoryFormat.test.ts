@@ -63,11 +63,11 @@ describe('groupMemoriesByDate', () => {
 describe('filterMemories & countMemories', () => {
   it('支持按正文（不区分大小写）和日期筛选，并统计折叠条目数', () => {
     const items = [
-      makeMemory('1', '具身智能 Overmind 工作流', '2026-12-17T20:29:16+00:00', ['d1', 'd2']),
+      makeMemory('1', '具身智能 Workflow 编排', '2026-12-17T20:29:16+00:00', ['d1', 'd2']),
       makeMemory('2', '自学笛子与羽毛球', '2026-12-16T15:06:11+00:00'),
     ]
 
-    expect(filterMemories(items, 'overmind').map(m => m.id)).toEqual(['1'])
+    expect(filterMemories(items, 'workflow').map(m => m.id)).toEqual(['1'])
     expect(filterMemories(items, '12月16日').map(m => m.id)).toEqual(['2'])
     expect(filterMemories(items, '   ').length).toBe(2)
     expect(countMemories(items)).toEqual({ visible: 2, folded: 2 })
