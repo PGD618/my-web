@@ -47,6 +47,7 @@ describe('getPublicMemos', () => {
     expect(url).toBe(
       'https://memos.private.example/api/memos?pageSize=20&filter=visibility+%3D%3D+%22PUBLIC%22'
     )
+    expect(init.redirect).toBe('manual')
     const headers = new Headers(init.headers)
     expect(headers.has('authorization')).toBe(false)
     expect(headers.has('cookie')).toBe(false)
@@ -169,9 +170,9 @@ describe('getPublicMemos', () => {
     expect(item.images).toEqual([
       {
         id: 'attachments/j2UinLeEmK8wTTBqXi3JAN',
-        url: 'https://memos.pgdream.cn/file/attachments/j2UinLeEmK8wTTBqXi3JAN/photo%201.jpg',
+        url: '/api/notes/media/file/attachments/j2UinLeEmK8wTTBqXi3JAN/photo%201.jpg',
         thumbnailUrl:
-          'https://memos.pgdream.cn/file/attachments/j2UinLeEmK8wTTBqXi3JAN/photo%201.jpg?thumbnail=true',
+          '/api/notes/media/file/attachments/j2UinLeEmK8wTTBqXi3JAN/photo%201.jpg?thumbnail=true',
         alt: 'photo 1.jpg',
       },
       {
@@ -187,6 +188,8 @@ describe('getPublicMemos', () => {
         alt: '航站楼',
       },
     ])
+    // M-02: 输出中绝不泄露底层 Memos 私有子域名
+    expect(JSON.stringify(res)).not.toContain('memos.pgdream.cn')
   })
 
   it('纯图片公开随记（无正文）与仅空白 location 均能优雅处理', async () => {
@@ -259,12 +262,57 @@ describe('getPublicMemos', () => {
     expect(res.items[0].images).toEqual([
       {
         id: 'memos/traversal-check-md-img-0',
-        url: 'https://memos.pgdream.cn/file/attachments/validUid_1/photo%201.jpg',
+        url: '/api/notes/media/file/attachments/validUid_1/photo%201.jpg',
         thumbnailUrl:
-          'https://memos.pgdream.cn/file/attachments/validUid_1/photo%201.jpg?thumbnail=true',
+          '/api/notes/media/file/attachments/validUid_1/photo%201.jpg?thumbnail=true',
         alt: 'ok',
       },
     ])
+    expect(JSON.stringify(res)).not.toContain('memos.pgdream.cn')
+  })
+
+  it('M-02: PUBLIC_MEMOS_ENABLED=true 复用 PRIVATE_MEMOS_URL 时，同源绝对附件链接也重写为代理路径，且剔除外部 SVG 与私有子域', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          memos: [
+            {
+              name: 'memos/privacy',
+              content: [
+                '测试图片隐私隔离',
+                '![same](https://memos.private.example/file/attachments/u1/pic.png)',
+                '![svg](https://cdn.example.com/evil.svg)',
+                '![priv](https://mail.pgdream.cn/secret.png)',
+              ].join('\n'),
+              visibility: 'PUBLIC',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+
+    const res = await getPublicMemos(
+      {
+        PRIVATE_MEMOS_URL: 'https://memos.private.example',
+        PUBLIC_MEMOS_ENABLED: 'true',
+      },
+      fetchMock as unknown as typeof fetch
+    )
+
+    expect(res.configured).toBe(true)
+    expect(res.items[0].images).toEqual([
+      {
+        id: 'memos/privacy-md-img-0',
+        url: '/api/notes/media/file/attachments/u1/pic.png',
+        thumbnailUrl: '/api/notes/media/file/attachments/u1/pic.png?thumbnail=true',
+        alt: 'same',
+      },
+    ])
+    const serialized = JSON.stringify(res)
+    expect(serialized).not.toContain('memos.private.example')
+    expect(serialized).not.toContain('mail.pgdream.cn')
+    expect(serialized).not.toContain('evil.svg')
   })
 
   it('上游不可达或返回错误状态时优雅降级为空列表', async () => {

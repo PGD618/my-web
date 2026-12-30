@@ -41,6 +41,14 @@ export async function proxyToAgent(
       return new NextResponse(null, { status, headers: { 'Cache-Control': 'no-store' } })
     }
 
+    // 拦截上游意外 3xx 重定向，避免跟随跳转或向客户端透出内部 Location 头
+    if (status >= 300 && status < 400) {
+      return NextResponse.json(
+        { error: '上游服务返回异常响应，请稍后重试' },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } }
+      )
+    }
+
     const contentType = agentResponse.headers.get('content-type') ?? ''
     if (contentType.includes('application/json')) {
       const data = await agentResponse.json()

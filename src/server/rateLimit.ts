@@ -7,6 +7,8 @@ const LOGIN_UNDER_ATTACK_PER_IP_MAX = 2
 
 const CHAT_WINDOW_MS = 5 * 60 * 1000
 const CHAT_MAX_REQUESTS = 20
+export const CHAT_MAX_CONCURRENT_PER_IP = 2
+export const CHAT_MAX_CONCURRENT_GLOBAL_GUEST = 20
 
 const MAX_TRACKED_KEYS = 5000
 
@@ -99,6 +101,9 @@ const loginSubnetLimiter = new SlidingWindowLimiter(LOGIN_WINDOW_MS, LOGIN_SUBNE
 const loginGlobalLimiter = new SlidingWindowLimiter(LOGIN_WINDOW_MS, LOGIN_GLOBAL_MAX_ATTEMPTS, 4)
 const chatGuestLimiter = new SlidingWindowLimiter(CHAT_WINDOW_MS, CHAT_MAX_REQUESTS)
 
+const activeGuestStreamsPerIp = new Map<string, number>()
+let activeGuestStreamsTotal = 0
+
 const GLOBAL_LOGIN_KEY = '__global_login__'
 
 /** 将 IPv4 聚合到 /24、IPv6 聚合到前 3 段，用于抵御同网段分布式爆破而不波及站主 IP */
@@ -160,12 +165,50 @@ export function consumeChatQuota(key: string): { allowed: boolean; retryAfterSec
   return chatGuestLimiter.consume(key)
 }
 
+/**
+ * 访客 SSE 并发连接护栏：限制单 IP 与全局匿名并发流数量，防止长悬挂流式请求耗尽连接与上游算力。
+ * 返回幂等 release()，需在流结束、异常或客户端中断时调用。
+ */
+export function acquireChatStreamSlot(key: string): {
+  allowed: boolean
+  release: () => void
+} {
+  const currentPerIp = activeGuestStreamsPerIp.get(key) ?? 0
+  if (
+    currentPerIp >= CHAT_MAX_CONCURRENT_PER_IP ||
+    activeGuestStreamsTotal >= CHAT_MAX_CONCURRENT_GLOBAL_GUEST
+  ) {
+    return { allowed: false, release: () => {} }
+  }
+
+  activeGuestStreamsPerIp.set(key, currentPerIp + 1)
+  activeGuestStreamsTotal += 1
+
+  let released = false
+  return {
+    allowed: true,
+    release: () => {
+      if (released) return
+      released = true
+      activeGuestStreamsTotal = Math.max(0, activeGuestStreamsTotal - 1)
+      const count = activeGuestStreamsPerIp.get(key) ?? 0
+      if (count <= 1) {
+        activeGuestStreamsPerIp.delete(key)
+      } else {
+        activeGuestStreamsPerIp.set(key, count - 1)
+      }
+    },
+  }
+}
+
 /** 仅供单元测试隔离状态使用 */
 export function resetRateLimitersForTests(): void {
   loginPerIpLimiter.resetAll()
   loginSubnetLimiter.resetAll()
   loginGlobalLimiter.resetAll()
   chatGuestLimiter.resetAll()
+  activeGuestStreamsPerIp.clear()
+  activeGuestStreamsTotal = 0
 }
 
 function pickFirstEntry(header: string | null): string | null {
@@ -188,20 +231,42 @@ function pickRightmostEntry(header: string | null): string | null {
 }
 
 /**
- * 客户端 IP 识别优先级（由高到低）：
- * 1. `x-vercel-forwarded-for`：Vercel 边缘节点写入，客户端不可伪造；
- * 2. `cf-connecting-ip`：Cloudflare 边缘节点写入，客户端不可伪造；
- * 3. `x-real-ip`：可信反向代理（Nginx / Caddy / Vercel）覆盖写入；
- * 4. `x-forwarded-for` 最右侧非空条目：紧邻应用的反向代理追加真实对端 IP 在末尾，
- *    避免读取最左侧被客户端伪造的 X-Forwarded-For 绕过限速；
- * 5. 回退为 `'unknown'`。
+ * 客户端 IP 识别策略（防客户端伪造托管边缘头绕过限速）：
+ * 1. 若配置了 `TRUSTED_IP_HEADER`（`vercel` | `cloudflare` | `x-real-ip` | `x-forwarded-for`），
+ *    仅采信该单一受信任代理头；
+ * 2. 未显式配置时按运行环境判定：
+ *    - 仅当 `VERCEL === '1'` 时信任 `x-vercel-forwarded-for`（Vercel 边缘节点覆盖写入，非 Vercel 环境下忽略以防伪造）；
+ *    - 仅当 `TRUST_CLOUDFLARE_HEADERS === 'true'` 时信任 `cf-connecting-ip`；
+ *    - 自托管反向代理（Nginx / Caddy）默认读取 `x-real-ip`，回退到 `x-forwarded-for` 最右侧条目；
+ * 3. 均不可用时回退为 `'unknown'`。
  */
-export function getClientKey(req: Request): string {
-  const vercelForwarded = pickFirstEntry(req.headers.get('x-vercel-forwarded-for'))
-  if (vercelForwarded) return vercelForwarded
+export function getClientKey(
+  req: Request,
+  env: Record<string, string | undefined> = process.env
+): string {
+  const explicit = env.TRUSTED_IP_HEADER?.trim().toLowerCase()
+  if (explicit === 'vercel' || explicit === 'x-vercel-forwarded-for') {
+    return pickFirstEntry(req.headers.get('x-vercel-forwarded-for')) ?? 'unknown'
+  }
+  if (explicit === 'cloudflare' || explicit === 'cf-connecting-ip') {
+    return pickFirstEntry(req.headers.get('cf-connecting-ip')) ?? 'unknown'
+  }
+  if (explicit === 'x-real-ip') {
+    return pickFirstEntry(req.headers.get('x-real-ip')) ?? 'unknown'
+  }
+  if (explicit === 'x-forwarded-for' || explicit === 'xff-rightmost') {
+    return pickRightmostEntry(req.headers.get('x-forwarded-for')) ?? 'unknown'
+  }
 
-  const cfConnectingIp = pickFirstEntry(req.headers.get('cf-connecting-ip'))
-  if (cfConnectingIp) return cfConnectingIp
+  if (env.VERCEL === '1') {
+    const vercelForwarded = pickFirstEntry(req.headers.get('x-vercel-forwarded-for'))
+    if (vercelForwarded) return vercelForwarded
+  }
+
+  if (env.TRUST_CLOUDFLARE_HEADERS === 'true') {
+    const cfConnectingIp = pickFirstEntry(req.headers.get('cf-connecting-ip'))
+    if (cfConnectingIp) return cfConnectingIp
+  }
 
   const realIp = pickFirstEntry(req.headers.get('x-real-ip'))
   if (realIp) return realIp

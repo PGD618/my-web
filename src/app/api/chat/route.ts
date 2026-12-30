@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server'
 import { getRole } from '@/server/auth'
 import { verifySameOrigin } from '@/server/csrf'
-import { consumeChatQuota, getClientKey } from '@/server/rateLimit'
+import { acquireChatStreamSlot, consumeChatQuota, getClientKey } from '@/server/rateLimit'
 import { fetchAgent } from '@/server/agentClient'
+import { PayloadTooLargeError, readBoundedText } from '@/server/requestBody'
 import type { ChatMessage } from '@/features/ai-pet/components/types'
 
 export const runtime = 'nodejs'
@@ -14,8 +15,14 @@ const MAX_HISTORY_MESSAGES = 100
 const MAX_TOTAL_HISTORY_CHARS = 80_000
 const MAX_TIMESTAMP_LENGTH = 64
 const MAX_BODY_BYTES = 160 * 1024
-/** 上游首包 / 建连超时（拿到响应头即清除，不截断正常的长流式回复） */
+/** 上游首包 / 建连超时（拿到响应头即清除） */
 const CHAT_CONNECT_TIMEOUT_MS = 20_000
+/** 流式读取阶段相邻 chunk 最大空闲间隔（防止上游半挂占满连接） */
+const CHAT_STREAM_IDLE_TIMEOUT_MS = 30_000
+/** 单次对话流式总时长上限（兼容自托管 Node.js，不再仅依赖 Vercel maxDuration） */
+const CHAT_STREAM_TOTAL_TIMEOUT_MS = 58_000
+/** 单次 SSE 响应最大字节数（防止异常上游无限输出撑爆内存/带宽） */
+const CHAT_MAX_STREAM_BYTES = 512 * 1024
 
 const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
 const SESSION_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/
@@ -55,29 +62,27 @@ export async function POST(req: NextRequest) {
       return jsonError('Forbidden', 403)
     }
 
-    const contentLengthHeader = req.headers.get('content-length')
-    if (contentLengthHeader) {
-      const contentLength = Number(contentLengthHeader)
-      if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    let rawBody: string
+    try {
+      rawBody = await readBoundedText(req, MAX_BODY_BYTES)
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
         return jsonError('Payload too large', 413)
       }
+      return jsonError('Invalid request body', 400)
     }
 
     const role = await getRole(req)
+    const clientKey = getClientKey(req)
 
     // 访客对话限速（站主本人不受访客限速约束），防止匿名高频刷接口消耗 LLM 额度
     if (role !== 'owner') {
-      const quota = consumeChatQuota(getClientKey(req))
+      const quota = consumeChatQuota(clientKey)
       if (!quota.allowed) {
         return jsonError('请求过于频繁，请稍后再试', 429, {
           'Retry-After': String(quota.retryAfterSec),
         })
       }
-    }
-
-    const rawBody = await req.text()
-    if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
-      return jsonError('Payload too large', 413)
     }
 
     let parsed: unknown
@@ -156,9 +161,39 @@ export async function POST(req: NextRequest) {
 
     const history = cleanMessages.slice(0, lastUserIndex)
 
+    // 访客并发 SSE 流护栏（在入参校验通过后占用，避免非法 400 请求占用名额）
+    let releaseStreamSlot = () => {}
+    if (role !== 'owner') {
+      const slot = acquireChatStreamSlot(clientKey)
+      if (!slot.allowed) {
+        return jsonError('当前并发对话过多，请等待上一条回复完成后重试', 429, {
+          'Retry-After': '5',
+        })
+      }
+      releaseStreamSlot = slot.release
+    }
+
     const encoder = new TextEncoder()
     let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null
     let upstreamController: AbortController | null = null
+    let connectTimer: ReturnType<typeof setTimeout> | null = null
+    let idleTimer: ReturnType<typeof setTimeout> | null = null
+    let totalTimer: ReturnType<typeof setTimeout> | null = null
+
+    const clearAllTimers = () => {
+      if (connectTimer !== null) {
+        clearTimeout(connectTimer)
+        connectTimer = null
+      }
+      if (idleTimer !== null) {
+        clearTimeout(idleTimer)
+        idleTimer = null
+      }
+      if (totalTimer !== null) {
+        clearTimeout(totalTimer)
+        totalTimer = null
+      }
+    }
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -168,19 +203,34 @@ export async function POST(req: NextRequest) {
 
         const localController = new AbortController()
         upstreamController = localController
-        let connectTimedOut = false
+        let timedOut = false
+        let exceededStreamBytes = false
 
-        const onClientAbort = () => localController.abort()
+        const triggerTimeout = () => {
+          timedOut = true
+          localController.abort()
+          void upstreamReader?.cancel().catch(() => {})
+        }
+
+        const resetIdleTimer = () => {
+          if (idleTimer !== null) {
+            clearTimeout(idleTimer)
+          }
+          idleTimer = setTimeout(triggerTimeout, CHAT_STREAM_IDLE_TIMEOUT_MS)
+        }
+
+        const onClientAbort = () => {
+          localController.abort()
+          void upstreamReader?.cancel().catch(() => {})
+        }
         if (req.signal.aborted) {
           localController.abort()
         } else {
           req.signal.addEventListener('abort', onClientAbort, { once: true })
         }
 
-        const connectTimer = setTimeout(() => {
-          connectTimedOut = true
-          localController.abort()
-        }, CHAT_CONNECT_TIMEOUT_MS)
+        totalTimer = setTimeout(triggerTimeout, CHAT_STREAM_TOTAL_TIMEOUT_MS)
+        connectTimer = setTimeout(triggerTimeout, CHAT_CONNECT_TIMEOUT_MS)
 
         try {
           enqueueEvent({ status: 'retrieving' })
@@ -202,7 +252,10 @@ export async function POST(req: NextRequest) {
               signal: localController.signal,
             })
           } finally {
-            clearTimeout(connectTimer)
+            if (connectTimer !== null) {
+              clearTimeout(connectTimer)
+              connectTimer = null
+            }
           }
 
           if (!agentResponse.ok || !agentResponse.body) {
@@ -210,17 +263,34 @@ export async function POST(req: NextRequest) {
           }
 
           upstreamReader = agentResponse.body.getReader()
+          let streamedBytes = 0
+          resetIdleTimer()
+
           while (true) {
             const { done, value } = await upstreamReader.read()
+            if (timedOut) {
+              throw new Error('AI agent stream timed out')
+            }
             if (done) break
             if (value && value.byteLength > 0) {
+              resetIdleTimer()
+              streamedBytes += value.byteLength
+              if (streamedBytes > CHAT_MAX_STREAM_BYTES) {
+                exceededStreamBytes = true
+                localController.abort()
+                await upstreamReader.cancel().catch(() => {})
+                throw new Error('AI agent stream exceeded maximum byte limit')
+              }
               controller.enqueue(value)
             }
           }
+          if (timedOut) {
+            throw new Error('AI agent stream timed out')
+          }
           controller.close()
         } catch (error) {
-          clearTimeout(connectTimer)
-          if (req.signal.aborted && !connectTimedOut) {
+          clearAllTimers()
+          if (req.signal.aborted && !timedOut) {
             try {
               controller.close()
             } catch {
@@ -231,23 +301,31 @@ export async function POST(req: NextRequest) {
           console.error('Chat API stream error:', error)
           try {
             enqueueEvent({
-              error: connectTimedOut ? '对话服务响应超时，请稍后重试' : '服务暂时不可用，请稍后重试',
+              error: timedOut
+                ? '对话服务响应超时，请稍后重试'
+                : exceededStreamBytes
+                  ? '回复内容超出长度上限，已中断输出'
+                  : '服务暂时不可用，请稍后重试',
             })
             controller.close()
           } catch {
             // controller already closed
           }
         } finally {
+          clearAllTimers()
           req.signal.removeEventListener('abort', onClientAbort)
+          releaseStreamSlot()
         }
       },
       async cancel() {
+        clearAllTimers()
         upstreamController?.abort()
         try {
           await upstreamReader?.cancel()
         } catch {
           // ignore
         }
+        releaseStreamSlot()
       },
     })
 

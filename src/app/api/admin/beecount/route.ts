@@ -28,7 +28,10 @@ function sanitizeHttpUrl(raw: string | undefined): string | null {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null
     }
-    return parsed.toString().replace(/\/$/, '')
+    if (parsed.username || parsed.password) {
+      return null
+    }
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/$/, '')
   } catch {
     return null
   }
@@ -79,8 +82,13 @@ async function fetchBeeCountJson(
         Authorization: `Bearer ${token}`,
       },
       cache: 'no-store',
+      redirect: 'manual',
       signal,
     })
+
+    if (res.status >= 300 && res.status < 400) {
+      return { ok: false, message: `${label}返回异常重定向（${res.status}）` }
+    }
 
     if (!res.ok) {
       return { ok: false, message: `${label}返回异常状态（${res.status}）` }

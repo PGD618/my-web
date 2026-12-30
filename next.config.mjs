@@ -1,5 +1,7 @@
 const isProd = process.env.NODE_ENV === 'production'
 
+// 公开页使用静态/ISR 渲染（export const revalidate），Next.js 需内联 hydration 引导脚本，
+// 因此生产环境在 script-src 保留 'unsafe-inline'，同时收紧 frame-src / worker-src / manifest-src / object-src。
 const cspDirectives = [
   "default-src 'self'",
   isProd
@@ -10,7 +12,10 @@ const cspDirectives = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "media-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
+  "frame-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -24,9 +29,10 @@ const commonSecurityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
   },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
   ...(isProd
     ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
     : []),
@@ -38,13 +44,9 @@ const privateAreaHeaders = [
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
 ]
 
-const publicApiHeaders = [
-  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
-]
-
-// /api/chat 是流式 SSE 端点，Cache-Control 由 route.ts 独占输出（含 no-transform 防代理/压缩缓冲）
-const chatApiHeaders = [
+// 统一覆盖全部 /api/:path*（含 /api/music/now-playing、/api/notes/media/*、/api/chat 等），
+// 不含 Cache-Control 以保留各路由（尤其是 SSE /api/chat 的 no-transform 与可缓存公开接口）的独立缓存策略。
+const apiBaseHeaders = [
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
 ]
@@ -63,24 +65,16 @@ const nextConfig = {
         headers: commonSecurityHeaders,
       },
       {
+        source: '/api/:path*',
+        headers: apiBaseHeaders,
+      },
+      {
         source: '/admin/:path*',
         headers: privateAreaHeaders,
       },
       {
         source: '/api/admin/:path*',
         headers: privateAreaHeaders,
-      },
-      {
-        source: '/api/chat',
-        headers: chatApiHeaders,
-      },
-      {
-        source: '/api/projects/:path*',
-        headers: publicApiHeaders,
-      },
-      {
-        source: '/api/site/:path*',
-        headers: publicApiHeaders,
       },
     ]
   },

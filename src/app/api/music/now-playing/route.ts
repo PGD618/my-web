@@ -5,6 +5,7 @@ import {
   saveNowPlaying,
   validateNowPlayingPayload,
 } from '@/server/nowPlayingStore'
+import { PayloadTooLargeError, readBoundedText } from '@/server/requestBody'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,6 +14,7 @@ const MAX_BODY_BYTES = 8 * 1024
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',
   'X-Robots-Tag': 'noindex, nofollow',
+  'Cross-Origin-Resource-Policy': 'same-origin',
 } as const
 
 function constantTimeTokenMatch(expected: string, provided: string): boolean {
@@ -51,11 +53,19 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const rawBody = await req.text()
-  if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+  let rawBody: string
+  try {
+    rawBody = await readBoundedText(req, MAX_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { error: 'Payload too large' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
+    }
     return NextResponse.json(
-      { error: 'Payload too large' },
-      { status: 413, headers: NO_STORE_HEADERS }
+      { error: 'Invalid request body' },
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 

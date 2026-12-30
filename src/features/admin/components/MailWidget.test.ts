@@ -99,6 +99,8 @@ describe('MailWidget', () => {
     expect(sanitizeMailAppUrl('https://user:pass@mail.pgdream.cn')).toBeNull()
     expect(sanitizeMailAppUrl('')).toBeNull()
     expect(formatMailAppHost('https://mail.pgdream.cn')).toBe('mail.pgdream.cn')
+    expect(formatMailAppHost('')).toBeNull()
+    expect(formatMailAppHost('not-a-valid-url')).toBeNull()
   })
 
   it('未配置时展示与 MemosWidget/BeeCountWidget 一致的优雅空态与环境变量提示', () => {

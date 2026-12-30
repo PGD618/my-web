@@ -26,6 +26,8 @@ export interface PublicMemosFeed {
   items: PublicMemoItem[]
 }
 
+export const NOTES_MEDIA_PROXY_PREFIX = '/api/notes/media'
+
 const PUBLIC_MEMOS_TIMEOUT_MS = 4000
 const MAX_PUBLIC_MEMOS = 20
 const MAX_IMAGES_PER_MEMO = 12
@@ -34,6 +36,7 @@ const ATTACHMENT_NAME_RE = /^(?:attachments|resources)\/[A-Za-z0-9_-]+$/
 const RELATIVE_MEMOS_FILE_RE =
   /^\/(?:file|o\/r)\/(?:attachments|resources)\/[A-Za-z0-9_-]+(?:\/[^?#\s]+)?$/
 const RASTER_IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i
+const SVG_EXT_RE = /\.svgz?$/i
 const MARKDOWN_IMAGE_RE = /!\[([^\]\n]*)\]\(([^\s()]+(?:\([^\s()]*\)[^\s()]*)*)(?:\s+"[^"\n]*")?\)/g
 
 function sanitizeHttpUrl(raw: string | undefined): string | null {
@@ -44,49 +47,84 @@ function sanitizeHttpUrl(raw: string | undefined): string | null {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null
     }
-    return parsed.toString().replace(/\/$/, '')
+    if (parsed.username || parsed.password) {
+      return null
+    }
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/$/, '')
   } catch {
     return null
   }
 }
 
-function sanitizeImageUrl(raw: string | undefined, baseUrl: string): string | null {
+function isPrivatePgdreamSubdomain(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  return lower.endsWith('.pgdream.cn') && lower !== 'www.pgdream.cn'
+}
+
+/**
+ * 校验并规范化 Memos 相对附件路径（如 `/file/attachments/{uid}/{filename}`），
+ * 阻断控制字符、反斜杠、`.`/`..` 及编码路径穿越（%2e%2e / %2f / %5c）。
+ */
+export function sanitizeRelativeMemosFilePath(raw: string | undefined): string | null {
+  const trimmed = raw?.trim()
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return null
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('..')) {
+    return null
+  }
+  const [pathname] = trimmed.split(/[?#]/)
+  if (!RELATIVE_MEMOS_FILE_RE.test(pathname)) {
+    return null
+  }
+  try {
+    const resolved = new URL(pathname, 'https://memos.invalid/')
+    if (resolved.origin !== 'https://memos.invalid') return null
+    if (!RELATIVE_MEMOS_FILE_RE.test(resolved.pathname)) return null
+
+    const decodedPathname = decodeURIComponent(resolved.pathname)
+    if (
+      /[\u0000-\u001f\u007f]/.test(decodedPathname) ||
+      decodedPathname.includes('\\') ||
+      decodedPathname.includes('..') ||
+      !/^\/(?:file|o\/r)\/(?:attachments|resources)\/[A-Za-z0-9_-]+(?:\/|$)/.test(decodedPathname)
+    ) {
+      return null
+    }
+    const decodedSegments = decodedPathname.split('/').filter(Boolean)
+    if (decodedSegments.some(seg => seg === '.' || seg === '..')) {
+      return null
+    }
+    return resolved.pathname
+  } catch {
+    return null
+  }
+}
+
+function buildNotesMediaProxyUrl(relativePath: string, options?: { thumbnail?: boolean }): string {
+  const base = `${NOTES_MEDIA_PROXY_PREFIX}${relativePath}`
+  return options?.thumbnail ? `${base}?thumbnail=true` : base
+}
+
+interface ResolvedImageUrl {
+  url: string
+  thumbnailUrl: string
+}
+
+/**
+ * 规范化随记图片地址：
+ * - 凡指向 Memos 源站的相对附件路径或同源附件绝对链接，一律重写为站内同源只读代理 `/api/notes/media/...`，
+ *   确保启用 `PUBLIC_MEMOS_ENABLED=true` 复用 `PRIVATE_MEMOS_URL` 时绝不向公开页面泄露私有源站域名；
+ * - 外部图床链接（如 COS/CDN）仅放行合法 http/https 且拒绝内嵌凭据、SVG 及非 www 的 pgdream.cn 私有子域。
+ */
+function resolvePublicImageUrl(raw: string | undefined, baseUrl: string): ResolvedImageUrl | null {
   const trimmed = raw?.trim()
   if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return null
 
-  // 兼容 Memos 相对附件路径（如 /file/attachments/{uid}/{filename}）
   if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.includes('..')) {
-      return null
-    }
-    const [pathname] = trimmed.split('?')
-    if (!RELATIVE_MEMOS_FILE_RE.test(pathname)) {
-      return null
-    }
-    try {
-      const resolved = new URL(trimmed, `${baseUrl}/`)
-      const baseOrigin = new URL(baseUrl).origin
-      if (resolved.origin !== baseOrigin) return null
-      if (!RELATIVE_MEMOS_FILE_RE.test(resolved.pathname)) return null
-
-      // 解码并校验规范化后的路径，拦截 %2e%2e / %2f / %5c 等编码形式路径穿越
-      const decodedPathname = decodeURIComponent(resolved.pathname)
-      if (
-        /[\u0000-\u001f\u007f]/.test(decodedPathname) ||
-        decodedPathname.includes('\\') ||
-        decodedPathname.includes('..') ||
-        !/^\/(?:file|o\/r)\/(?:attachments|resources)\/[A-Za-z0-9_-]+(?:\/|$)/.test(decodedPathname)
-      ) {
-        return null
-      }
-      const decodedSegments = decodedPathname.split('/').filter(Boolean)
-      if (decodedSegments.some(seg => seg === '.' || seg === '..')) {
-        return null
-      }
-
-      return resolved.toString()
-    } catch {
-      return null
+    const safePath = sanitizeRelativeMemosFilePath(trimmed)
+    if (!safePath) return null
+    return {
+      url: buildNotesMediaProxyUrl(safePath),
+      thumbnailUrl: buildNotesMediaProxyUrl(safePath, { thumbnail: true }),
     }
   }
 
@@ -95,13 +133,35 @@ function sanitizeImageUrl(raw: string | undefined, baseUrl: string): string | nu
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null
     }
-    return parsed.toString()
+    if (parsed.username || parsed.password) {
+      return null
+    }
+
+    const baseOrigin = new URL(baseUrl).origin
+    if (parsed.origin === baseOrigin) {
+      const safePath = sanitizeRelativeMemosFilePath(parsed.pathname)
+      if (!safePath) return null
+      return {
+        url: buildNotesMediaProxyUrl(safePath),
+        thumbnailUrl: buildNotesMediaProxyUrl(safePath, { thumbnail: true }),
+      }
+    }
+
+    if (isPrivatePgdreamSubdomain(parsed.hostname)) {
+      return null
+    }
+    if (SVG_EXT_RE.test(parsed.pathname)) {
+      return null
+    }
+
+    const externalUrl = parsed.toString()
+    return { url: externalUrl, thumbnailUrl: externalUrl }
   } catch {
     return null
   }
 }
 
-function isSafeImageMime(rawType: unknown): boolean {
+export function isSafeImageMime(rawType: unknown): boolean {
   if (typeof rawType !== 'string') return false
   const normalized = rawType.trim().toLowerCase().split(';')[0]?.trim() ?? ''
   return normalized.startsWith('image/') && normalized !== 'image/svg+xml'
@@ -120,16 +180,6 @@ function sanitizeFilename(raw: unknown): string | null {
   const basename = segments[segments.length - 1]?.trim() ?? ''
   if (!basename || basename === '.' || basename === '..') return null
   return basename.slice(0, 180)
-}
-
-function appendThumbnailParam(url: string): string {
-  try {
-    const parsed = new URL(url)
-    parsed.searchParams.set('thumbnail', 'true')
-    return parsed.toString()
-  } catch {
-    return url
-  }
 }
 
 function extractInlineTags(content: string): string[] {
@@ -182,23 +232,20 @@ function extractAttachmentImages(
 
     if (!isImage) continue
 
-    let url: string | null = null
-    let thumbnailUrl: string | null = null
+    let resolved: ResolvedImageUrl | null = null
 
     if (externalLink) {
-      url = sanitizeImageUrl(externalLink, baseUrl)
-      thumbnailUrl = url
+      resolved = resolvePublicImageUrl(externalLink, baseUrl)
     } else if (typeof att.name === 'string' && ATTACHMENT_NAME_RE.test(att.name.trim())) {
       const resourceName = att.name.trim()
       const filePath = filename
         ? `/file/${resourceName}/${encodeURIComponent(filename)}`
         : `/file/${resourceName}`
-      url = sanitizeImageUrl(filePath, baseUrl)
-      thumbnailUrl = url ? appendThumbnailParam(url) : null
+      resolved = resolvePublicImageUrl(filePath, baseUrl)
     }
 
-    if (!url || seenUrls.has(url)) continue
-    seenUrls.add(url)
+    if (!resolved || seenUrls.has(resolved.url)) continue
+    seenUrls.add(resolved.url)
 
     const id =
       typeof att.name === 'string' && att.name.trim()
@@ -207,8 +254,8 @@ function extractAttachmentImages(
 
     images.push({
       id,
-      url,
-      thumbnailUrl: thumbnailUrl ?? url,
+      url: resolved.url,
+      thumbnailUrl: resolved.thumbnailUrl,
       alt: filename ?? `随记配图 ${images.length + 1}`,
     })
   }
@@ -226,20 +273,19 @@ function extractMarkdownImages(
   const seenUrls = new Set(existingImages.map(img => img.url))
   let mdImgIndex = 0
 
-  const replaced = content.replace(MARKDOWN_IMAGE_RE, (fullMatch, rawAlt: string, rawUrl: string) => {
-    const url = sanitizeImageUrl(rawUrl, baseUrl)
-    if (!url) {
-      // 非法协议或路径（如 javascript: / data: / 路径穿越）：剔除图片语法避免误渲染
+  const replaced = content.replace(MARKDOWN_IMAGE_RE, (_fullMatch, rawAlt: string, rawUrl: string) => {
+    const resolved = resolvePublicImageUrl(rawUrl, baseUrl)
+    if (!resolved) {
+      // 非法协议、SVG 或路径穿越：剔除图片语法避免误渲染
       return ''
     }
 
-    if (!seenUrls.has(url) && images.length < MAX_IMAGES_PER_MEMO) {
-      seenUrls.add(url)
-      const isSameOriginMemosFile = url.startsWith(`${baseUrl}/file/`)
+    if (!seenUrls.has(resolved.url) && images.length < MAX_IMAGES_PER_MEMO) {
+      seenUrls.add(resolved.url)
       images.push({
         id: `${memoId}-md-img-${mdImgIndex++}`,
-        url,
-        thumbnailUrl: isSameOriginMemosFile ? appendThumbnailParam(url) : url,
+        url: resolved.url,
+        thumbnailUrl: resolved.thumbnailUrl,
         alt: rawAlt.trim() || `随记配图 ${images.length + 1}`,
       })
     }
@@ -256,7 +302,9 @@ function extractMarkdownImages(
   return { cleanedContent, images }
 }
 
-function resolvePublicMemosBaseUrl(env: Record<string, string | undefined>): string | null {
+export function resolvePublicMemosBaseUrl(
+  env: Record<string, string | undefined> = process.env
+): string | null {
   const explicit = sanitizeHttpUrl(env.PUBLIC_MEMOS_URL)
   if (explicit) return explicit
   if (env.PUBLIC_MEMOS_ENABLED === 'true') {
@@ -347,10 +395,12 @@ export async function getPublicMemos(
   const endpoint = `${baseUrl}/api/memos?pageSize=${MAX_PUBLIC_MEMOS}&filter=visibility+%3D%3D+%22PUBLIC%22`
 
   try {
-    // 严格匿名只读请求：绝不附带 Authorization / Cookie 等任何凭证头
+    // 严格匿名只读请求：绝不附带 Authorization / Cookie 等任何凭证头，且禁止跟随重定向
     const res = await fetchImpl(endpoint, {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      redirect: 'manual',
       signal: AbortSignal.timeout(PUBLIC_MEMOS_TIMEOUT_MS),
     })
 

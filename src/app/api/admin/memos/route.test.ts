@@ -99,6 +99,7 @@ describe('/api/admin/memos', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(calledUrl).toBe(`${MEMOS_URL}/api/memos?pageSize=8`)
+    expect(calledInit.redirect).toBe('manual')
     expect((calledInit.headers as Record<string, string>).Authorization).toBe(
       `Bearer ${MEMOS_TOKEN}`
     )
@@ -181,6 +182,7 @@ describe('/api/admin/memos', () => {
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(calledUrl).toBe(`${MEMOS_URL}/api/memos`)
     expect(calledInit.method).toBe('POST')
+    expect(calledInit.redirect).toBe('manual')
     expect(JSON.parse(String(calledInit.body))).toEqual({
       content: '测试新随记 #dev',
       visibility: 'PUBLIC',
@@ -197,5 +199,18 @@ describe('/api/admin/memos', () => {
         tags: ['dev'],
       },
     })
+  })
+
+  it('M-04: POST 请求体超过 32KB 时返回 413', async () => {
+    vi.stubEnv('PRIVATE_MEMOS_URL', MEMOS_URL)
+    vi.stubEnv('PRIVATE_MEMOS_TOKEN', MEMOS_TOKEN)
+
+    const oversized = await POST(
+      makeReq('POST', {
+        cookie: ownerCookie,
+        body: JSON.stringify({ content: 'x'.repeat(40 * 1024) }),
+      })
+    )
+    expect(oversized.status).toBe(413)
   })
 })

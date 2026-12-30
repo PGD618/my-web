@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getRole } from '@/server/auth'
 import { verifySameOrigin } from '@/server/csrf'
 import { proxyToAgent } from '@/server/adminProxy'
+import { PayloadTooLargeError, readBoundedText } from '@/server/requestBody'
 import { matchAdminRoute } from '@/features/admin/adminRoutes'
 
 export const runtime = 'nodejs'
@@ -41,14 +42,20 @@ async function handle(req: NextRequest, { params }: Context) {
 
   let body: string | undefined
   if (match.route.forwardBody) {
-    const raw = await req.text()
-    if (Buffer.byteLength(raw, 'utf8') > MAX_ADMIN_BODY_BYTES) {
+    try {
+      body = await readBoundedText(req, MAX_ADMIN_BODY_BYTES)
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
+        return NextResponse.json(
+          { error: 'Payload too large' },
+          { status: 413, headers: { 'Cache-Control': 'no-store' } }
+        )
+      }
       return NextResponse.json(
-        { error: 'Payload too large' },
-        { status: 413, headers: { 'Cache-Control': 'no-store' } }
+        { error: 'Invalid request body' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
       )
     }
-    body = raw
   }
 
   return proxyToAgent(req, match.agentPath, {

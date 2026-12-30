@@ -52,6 +52,7 @@ describe('GET /api/admin/beecount', () => {
 
     const fetchMock = vi.fn(async (input: string | URL, init?: RequestInit) => {
       const url = String(input)
+      expect(init?.redirect).toBe('manual')
       expect((init?.headers as Record<string, string>).Authorization).toBe(
         `Bearer ${BEECOUNT_TOKEN}`
       )
@@ -241,6 +242,26 @@ describe('GET /api/admin/beecount', () => {
     expect(body.partialErrors.analytics).toBeTruthy()
     expect(body.partialErrors.accounts).toBeTruthy()
     expect(body.partialErrors.ledgers).toBeUndefined()
+    expect(JSON.stringify(body)).not.toContain(BEECOUNT_TOKEN)
+  })
+
+  it('M-03: 上游返回 3xx 重定向时不跟随跳转并记录 partialErrors', async () => {
+    vi.stubEnv('PRIVATE_BEECOUNT_URL', BEECOUNT_URL)
+    vi.stubEnv('PRIVATE_BEECOUNT_TOKEN', BEECOUNT_TOKEN)
+
+    const fetchMock = vi.fn(async (_input: string | URL, init?: RequestInit) => {
+      expect(init?.redirect).toBe('manual')
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/steal' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const res = await GET(makeGetReq(ownerCookie))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.partialErrors.ledgers).toContain('重定向')
     expect(JSON.stringify(body)).not.toContain(BEECOUNT_TOKEN)
   })
 })

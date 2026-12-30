@@ -15,7 +15,7 @@ function makeLoginReq(body: unknown, headers: Record<string, string> = {}) {
       'content-type': 'application/json',
       origin: 'https://www.pgdream.cn',
       'sec-fetch-site': 'same-origin',
-      'x-vercel-forwarded-for': '203.0.113.77',
+      'x-real-ip': '203.0.113.77',
       ...headers,
     },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -71,5 +71,32 @@ describe('POST /api/admin/login', () => {
 
     const blocked = await POST(makeLoginReq({ password: TEST_PASSWORD }))
     expect(blocked.status).toBe(429)
+  })
+
+  it('H-02: 非 Vercel 环境下轮换伪造 X-Vercel-Forwarded-For 无法绕过登录限流', async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await POST(
+        makeLoginReq(
+          { password: 'wrong-password' },
+          { 'x-vercel-forwarded-for': `198.51.${i + 1}.10` }
+        )
+      )
+      expect(res.status).toBe(401)
+    }
+
+    const stillBlocked = await POST(
+      makeLoginReq(
+        { password: TEST_PASSWORD },
+        { 'x-vercel-forwarded-for': '198.51.99.99' }
+      )
+    )
+    expect(stillBlocked.status).toBe(429)
+  })
+
+  it('M-04: 请求体超过 4KB 上限时返回 413', async () => {
+    const oversized = await POST(
+      makeLoginReq(JSON.stringify({ password: 'x'.repeat(5 * 1024) }))
+    )
+    expect(oversized.status).toBe(413)
   })
 })

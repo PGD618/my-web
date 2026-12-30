@@ -3,8 +3,10 @@ import bcrypt from 'bcrypt'
 import { signSessionToken, ADMIN_SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from '@/server/auth'
 import { verifySameOrigin } from '@/server/csrf'
 import { clearAttempts, getClientKey, isRateLimited, recordFailedAttempt } from '@/server/rateLimit'
+import { PayloadTooLargeError, readBoundedText } from '@/server/requestBody'
 
 const MAX_PASSWORD_LENGTH = 256
+const MAX_LOGIN_BODY_BYTES = 4 * 1024
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const
 
 export async function POST(req: NextRequest) {
@@ -21,9 +23,25 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  let rawBody: string
+  try {
+    rawBody = await readBoundedText(req, MAX_LOGIN_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { error: 'Payload too large' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
+    }
+    return NextResponse.json(
+      { error: 'Invalid request body' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
+
   let payload: unknown
   try {
-    payload = await req.json()
+    payload = JSON.parse(rawBody)
   } catch {
     return NextResponse.json(
       { error: 'Invalid request body' },

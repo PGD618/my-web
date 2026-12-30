@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  acquireChatStreamSlot,
+  CHAT_MAX_CONCURRENT_GLOBAL_GUEST,
+  CHAT_MAX_CONCURRENT_PER_IP,
   clearAttempts,
   getClientKey,
   isRateLimited,
@@ -71,42 +74,106 @@ describe('login rate limiters (anti-self-DoS)', () => {
   })
 })
 
-describe('getClientKey', () => {
-  it('按不可伪造边缘头优先级读取：x-vercel-forwarded-for > cf-connecting-ip > x-real-ip > x-forwarded-for 末尾', () => {
-    const vercelReq = new Request('https://www.pgdream.cn/api/chat', {
+describe('getClientKey（H-02 防伪造代理头）', () => {
+  it('非 Vercel / 非 Cloudflare 环境下忽略伪造的 x-vercel-forwarded-for 与 cf-connecting-ip', () => {
+    const reqWithSpoofedEdgeHeaders = new Request('https://www.pgdream.cn/api/chat', {
+      headers: {
+        'x-vercel-forwarded-for': '198.51.100.1',
+        'cf-connecting-ip': '198.51.100.2',
+        'x-real-ip': '203.0.113.10',
+        'x-forwarded-for': '198.51.100.99, 203.0.113.42',
+      },
+    })
+    expect(getClientKey(reqWithSpoofedEdgeHeaders, {})).toBe('203.0.113.10')
+
+    const xffOnlyReq = new Request('https://www.pgdream.cn/api/chat', {
+      headers: {
+        'x-vercel-forwarded-for': '198.51.100.1',
+        'cf-connecting-ip': '198.51.100.2',
+        'x-forwarded-for': '198.51.100.99, 203.0.113.42',
+      },
+    })
+    expect(getClientKey(xffOnlyReq, {})).toBe('203.0.113.42')
+
+    const spoofOnlyReq = new Request('https://www.pgdream.cn/api/chat', {
+      headers: {
+        'x-vercel-forwarded-for': '198.51.100.1',
+        'cf-connecting-ip': '198.51.100.2',
+      },
+    })
+    expect(getClientKey(spoofOnlyReq, {})).toBe('unknown')
+  })
+
+  it('仅在 VERCEL=1 或显式 TRUSTED_IP_HEADER=vercel 时采信 x-vercel-forwarded-for', () => {
+    const req = new Request('https://www.pgdream.cn/api/chat', {
       headers: {
         'x-vercel-forwarded-for': '203.0.113.1',
         'cf-connecting-ip': '203.0.113.2',
         'x-real-ip': '203.0.113.3',
-        'x-forwarded-for': '198.51.100.99, 203.0.113.4',
       },
     })
-    expect(getClientKey(vercelReq)).toBe('203.0.113.1')
+    expect(getClientKey(req, { VERCEL: '1' })).toBe('203.0.113.1')
+    expect(getClientKey(req, { TRUSTED_IP_HEADER: 'vercel' })).toBe('203.0.113.1')
+  })
 
-    const cfReq = new Request('https://www.pgdream.cn/api/chat', {
+  it('仅在 TRUST_CLOUDFLARE_HEADERS=true 或 TRUSTED_IP_HEADER=cloudflare 时采信 cf-connecting-ip 且不受伪造 Vercel 头干扰', () => {
+    const req = new Request('https://www.pgdream.cn/api/chat', {
       headers: {
+        'x-vercel-forwarded-for': '198.51.100.99',
         'cf-connecting-ip': '203.0.113.2',
         'x-real-ip': '203.0.113.3',
-        'x-forwarded-for': '198.51.100.99, 203.0.113.4',
       },
     })
-    expect(getClientKey(cfReq)).toBe('203.0.113.2')
+    expect(getClientKey(req, { TRUST_CLOUDFLARE_HEADERS: 'true' })).toBe('203.0.113.2')
+    expect(getClientKey(req, { TRUSTED_IP_HEADER: 'cloudflare' })).toBe('203.0.113.2')
+  })
 
-    const realIpReq = new Request('https://www.pgdream.cn/api/chat', {
+  it('支持显式固定 TRUSTED_IP_HEADER=x-real-ip 或 x-forwarded-for', () => {
+    const req = new Request('https://www.pgdream.cn/api/chat', {
       headers: {
-        'x-real-ip': '203.0.113.10',
-        'x-forwarded-for': '198.51.100.99, 203.0.113.10',
-      },
-    })
-    expect(getClientKey(realIpReq)).toBe('203.0.113.10')
-
-    const xffOnlyReq = new Request('https://www.pgdream.cn/api/chat', {
-      headers: {
+        'x-vercel-forwarded-for': '198.51.100.1',
+        'x-real-ip': '203.0.113.3',
         'x-forwarded-for': '198.51.100.99, 203.0.113.42',
       },
     })
-    expect(getClientKey(xffOnlyReq)).toBe('203.0.113.42')
+    expect(getClientKey(req, { TRUSTED_IP_HEADER: 'x-real-ip' })).toBe('203.0.113.3')
+    expect(getClientKey(req, { TRUSTED_IP_HEADER: 'x-forwarded-for' })).toBe('203.0.113.42')
+    expect(getClientKey(new Request('https://www.pgdream.cn/api/chat'), {})).toBe('unknown')
+  })
+})
 
-    expect(getClientKey(new Request('https://www.pgdream.cn/api/chat'))).toBe('unknown')
+describe('acquireChatStreamSlot（M-04 并发流护栏）', () => {
+  afterEach(() => {
+    resetRateLimitersForTests()
+  })
+
+  it('限制单 IP 与全局访客并发流数量，release 幂等释放名额', () => {
+    const slots = []
+    for (let i = 0; i < CHAT_MAX_CONCURRENT_PER_IP; i++) {
+      const slot = acquireChatStreamSlot('203.0.113.10')
+      expect(slot.allowed).toBe(true)
+      slots.push(slot)
+    }
+
+    expect(acquireChatStreamSlot('203.0.113.10').allowed).toBe(false)
+
+    // 幂等释放一次不会多减
+    slots[0].release()
+    slots[0].release()
+
+    const reopened = acquireChatStreamSlot('203.0.113.10')
+    expect(reopened.allowed).toBe(true)
+    reopened.release()
+    slots.slice(1).forEach(s => s.release())
+
+    // 全局并发上限
+    const globalSlots = []
+    for (let i = 0; i < CHAT_MAX_CONCURRENT_GLOBAL_GUEST; i++) {
+      const s = acquireChatStreamSlot(`198.51.100.${i + 1}`)
+      expect(s.allowed).toBe(true)
+      globalSlots.push(s)
+    }
+    expect(acquireChatStreamSlot('203.0.113.200').allowed).toBe(false)
+    globalSlots.forEach(s => s.release())
   })
 })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getRole } from '@/server/auth'
 import { verifySameOrigin } from '@/server/csrf'
+import { PayloadTooLargeError, readBoundedText } from '@/server/requestBody'
 import type { AdminMemoItem, AdminMemoVisibility } from '@/features/admin/types'
 
 export const runtime = 'nodejs'
@@ -24,7 +25,10 @@ function sanitizeHttpUrl(raw: string | undefined): string | null {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null
     }
-    return parsed.toString().replace(/\/$/, '')
+    if (parsed.username || parsed.password) {
+      return null
+    }
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/$/, '')
   } catch {
     return null
   }
@@ -124,6 +128,7 @@ export async function GET(req: NextRequest) {
         Authorization: `Bearer ${config.token}`,
       },
       cache: 'no-store',
+      redirect: 'manual',
       signal: AbortSignal.timeout(MEMOS_TIMEOUT_MS),
     })
 
@@ -185,11 +190,19 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const rawBody = await req.text()
-  if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+  let rawBody: string
+  try {
+    rawBody = await readBoundedText(req, MAX_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { error: 'Payload too large' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
+    }
     return NextResponse.json(
-      { error: 'Payload too large' },
-      { status: 413, headers: NO_STORE_HEADERS }
+      { error: 'Invalid request body' },
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -250,6 +263,7 @@ export async function POST(req: NextRequest) {
       },
       body: JSON.stringify({ content: trimmed, visibility }),
       cache: 'no-store',
+      redirect: 'manual',
       signal: AbortSignal.timeout(MEMOS_TIMEOUT_MS),
     })
 

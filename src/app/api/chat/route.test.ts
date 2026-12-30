@@ -17,7 +17,7 @@ function makeChatReq(
       'content-type': 'application/json',
       origin: 'https://www.pgdream.cn',
       'sec-fetch-site': 'same-origin',
-      'x-vercel-forwarded-for': '203.0.113.50',
+      'x-real-ip': '203.0.113.50',
       ...headers,
     },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -135,6 +135,7 @@ describe('POST /api/chat', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const sentInit = fetchMock.mock.calls[0][1] as RequestInit
+    expect(sentInit.redirect).toBe('manual')
     expect(sentInit.headers).toMatchObject({
       Accept: 'text/event-stream',
       'Accept-Encoding': 'identity',
@@ -167,7 +168,7 @@ describe('POST /api/chat', () => {
       const res = await POST(
         makeChatReq(
           { messages: [{ role: 'user', content: `msg ${i}` }] },
-          { 'x-vercel-forwarded-for': '203.0.113.99' }
+          { 'x-real-ip': '203.0.113.99' }
         )
       )
       expect(res.status).toBe(200)
@@ -177,10 +178,126 @@ describe('POST /api/chat', () => {
     const limited = await POST(
       makeChatReq(
         { messages: [{ role: 'user', content: 'msg 21' }] },
-        { 'x-vercel-forwarded-for': '203.0.113.99' }
+        { 'x-real-ip': '203.0.113.99' }
       )
     )
     expect(limited.status).toBe(429)
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+  })
+
+  it('M-04: 访客并发 SSE 流超限时返回 429，前序流结束后自动释放并发名额', async () => {
+    const controllers: Array<ReadableStreamDefaultController<Uint8Array>> = []
+    const fetchMock = vi.fn(() => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controllers.push(controller)
+        },
+      })
+      return Promise.resolve(
+        new Response(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const res1 = await POST(
+      makeChatReq({ messages: [{ role: 'user', content: 'stream 1' }] }, { 'x-real-ip': '203.0.113.88' })
+    )
+    const res2 = await POST(
+      makeChatReq({ messages: [{ role: 'user', content: 'stream 2' }] }, { 'x-real-ip': '203.0.113.88' })
+    )
+    expect(res1.status).toBe(200)
+    expect(res2.status).toBe(200)
+
+    const res3 = await POST(
+      makeChatReq({ messages: [{ role: 'user', content: 'stream 3' }] }, { 'x-real-ip': '203.0.113.88' })
+    )
+    expect(res3.status).toBe(429)
+    expect(res3.headers.get('retry-after')).toBe('5')
+
+    // 取消前两路流，并发名额应立即释放
+    await res1.body?.cancel()
+    await res2.body?.cancel()
+
+    const res4 = await POST(
+      makeChatReq({ messages: [{ role: 'user', content: 'stream 4' }] }, { 'x-real-ip': '203.0.113.88' })
+    )
+    expect(res4.status).toBe(200)
+    await res4.body?.cancel()
+  })
+
+  it('M-04: 上游流式响应超过 512KB 上限时中断并返回安全错误事件', async () => {
+    const bigChunk = new Uint8Array(300 * 1024).fill(65)
+    const upstreamStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bigChunk)
+        controller.enqueue(bigChunk)
+        controller.close()
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(upstreamStream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      )
+    )
+
+    const res = await POST(makeChatReq({ messages: [{ role: 'user', content: 'hi' }] }))
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    expect(text).toContain('回复内容超出长度上限')
+  })
+
+  it('M-03: 上游返回 3xx 重定向时拒绝跟随并返回安全错误事件', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'https://evil.example/steal' },
+        })
+      )
+    )
+
+    const res = await POST(makeChatReq({ messages: [{ role: 'user', content: 'hi' }] }))
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    expect(text).toContain('服务暂时不可用')
+    expect(text).not.toContain('evil.example')
+  })
+
+  it('M-04: 上游流式响应超过空闲超时时间时主动中止并输出超时错误事件', async () => {
+    vi.useFakeTimers()
+    try {
+      const stalledStream = new ReadableStream<Uint8Array>({
+        start() {
+          // 建立响应后持续静默不产出任何 chunk
+        },
+      })
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response(stalledStream, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          })
+        )
+      )
+
+      const res = await POST(makeChatReq({ messages: [{ role: 'user', content: 'hi' }] }))
+      expect(res.status).toBe(200)
+
+      const textPromise = res.text()
+      await vi.advanceTimersByTimeAsync(31_000)
+      const text = await textPromise
+      expect(text).toContain('对话服务响应超时')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

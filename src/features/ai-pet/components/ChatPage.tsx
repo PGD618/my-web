@@ -14,6 +14,18 @@ import { QingyanAvatar } from './QingyanAvatar'
 import { useChatStream } from './useChatStream'
 
 const SCROLL_BOTTOM_THRESHOLD = 96
+const MAX_PREFILL_QUERY_LENGTH = 2000
+
+/**
+ * 清洗 URL `?q=` 预填参数：剥离控制字符、规范空白并限制长度。
+ * 安全约束（防跨站链接触发站主态自动提交与记忆污染）：仅用于预填输入框，绝不自动发起 POST /api/chat。
+ */
+export function sanitizeInitialChatQuery(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const cleaned = raw.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim()
+  if (!cleaned) return null
+  return cleaned.slice(0, MAX_PREFILL_QUERY_LENGTH)
+}
 
 export function ChatPage() {
   const router = useRouter()
@@ -40,23 +52,22 @@ export function ChatPage() {
     regenerate,
   } = useChatStream()
 
-  // 支持从首页 / 项目页经 /chat?q=... 直达并自动提问：
-  // 通过可取消宏任务延迟发送，避免 React StrictMode 开发双挂载时首次请求被 cleanup 误中止。
+  // 支持从首页 / 项目页 / 履历页经 /chat?q=... 带参直达：
+  // 仅预填到输入框由用户主动确认发送，严禁自动调用 send()（防止外部链接绕过 SameSite=Strict / CSRF 触发站主态调用与记忆污染）。
   useEffect(() => {
-    if (!initialQuery) {
+    const prefill = sanitizeInitialChatQuery(initialQuery)
+    if (!prefill) {
       consumedQueryRef.current = null
       return
     }
     if (!hydrated) return
-    const trimmed = initialQuery.trim()
-    if (!trimmed) return
-    if (consumedQueryRef.current === trimmed) return
+    if (consumedQueryRef.current === prefill) return
 
     let cancelled = false
     const timer = window.setTimeout(() => {
       if (cancelled) return
-      consumedQueryRef.current = trimmed
-      send(trimmed)
+      consumedQueryRef.current = prefill
+      setInput(prefill)
       router.replace('/chat', { scroll: false })
     }, 0)
 
@@ -64,7 +75,7 @@ export function ChatPage() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [hydrated, initialQuery, send, router])
+  }, [hydrated, initialQuery, router])
 
   // 智能贴底滚动：流式输出期间自动跟随底部，若用户主动向上翻阅则尊重用户视线不抢滚动条
   useEffect(() => {

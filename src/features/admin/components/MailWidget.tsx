@@ -41,11 +41,11 @@ export function sanitizeMailAppUrl(raw?: string | null): string | null {
   }
 }
 
-export function formatMailAppHost(url: string): string {
+export function formatMailAppHost(url: string): string | null {
   try {
-    return new URL(url).host || 'mail.pgdream.cn'
+    return new URL(url).host || null
   } catch {
-    return 'mail.pgdream.cn'
+    return null
   }
 }
 
@@ -250,14 +250,14 @@ export function MailWidget({
           </div>
 
           <div className="flex items-center gap-2">
-            {safeMailAppUrl && mailAppHost && (
+            {safeMailAppUrl && (
               <a
                 href={safeMailAppUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-[11px] text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
               >
-                <span>前往 {mailAppHost}</span>
+                <span>{mailAppHost ? `前往 ${mailAppHost}` : '前往邮件服务'}</span>
                 <FiArrowRight className="h-3 w-3" />
               </a>
             )}

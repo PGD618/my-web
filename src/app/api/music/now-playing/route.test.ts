@@ -83,6 +83,12 @@ describe('/api/music/now-playing', () => {
       makePostReq({ isPlaying: 'yes', updatedAt: 'not-a-date', track: null }, SYNC_TOKEN)
     )
     expect(badShape.status).toBe(400)
+
+    const oversized = await POST(
+      makePostReq(JSON.stringify({ isPlaying: true, pad: 'x'.repeat(9 * 1024) }), SYNC_TOKEN)
+    )
+    expect(oversized.status).toBe(413)
+    expect(oversized.headers.get('cross-origin-resource-policy')).toBe('same-origin')
   })
 
   it('合法 POST 写入后 GET 返回清洗后的曲目，并剥离未声明敏感字段与截断超长字符串', async () => {
@@ -116,6 +122,8 @@ describe('/api/music/now-playing', () => {
     const getRes = await GET()
     expect(getRes.status).toBe(200)
     expect(getRes.headers.get('cache-control')).toBe('no-store')
+    expect(getRes.headers.get('cross-origin-resource-policy')).toBe('same-origin')
+    expect(postRes.headers.get('cross-origin-resource-policy')).toBe('same-origin')
 
     const body = (await getRes.json()) as Record<string, unknown>
     expect(body).toEqual({
